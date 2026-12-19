@@ -611,7 +611,7 @@ input[type="checkbox"] {
   height: 100%;
   min-width: 0;
   min-height: 0;
-  place-items: center;
+  place-items: start center;
 }
 
 .responsive-canvas-frame {
@@ -723,6 +723,10 @@ input[type="checkbox"] {
     min-height: 18rem;
     max-height: 34rem;
     padding: 0.8rem;
+  }
+
+  .responsive-canvas-host {
+    place-items: center;
   }
 
   .print-panel {
