@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "deploy": "npm run build && cf deploy dist",
+    "deploy": "npm run build && npm run deploy:prebuilt",
+    "deploy:prebuilt": "cf deploy dist",
+    "deploy:preview": "cf previews deploy dist",
     "test": "vitest run",
     "preview": "vite preview"
   },

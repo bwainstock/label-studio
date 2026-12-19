@@ -96,16 +96,27 @@ The production output is a static client-side application in `dist/`.
 
 ## Deploying to Cloudflare
 
-The included `cloudflare.config.ts` deploys the static application as a
-Cloudflare Worker with Static Assets.
+Cloudflare Workers Builds deploys every commit on `main` to
+[printer.b4rry.net](https://printer.b4rry.net). Commits on other repository
+branches receive an isolated Preview URL, which Cloudflare posts on the pull
+request.
+
+Run the one-time integration wizard when connecting or repairing automated
+builds:
+
+```bash
+./scripts/setup-cloudflare-builds.sh
+```
+
+For a manual production deployment, authenticate through Cloudflare OAuth:
 
 ```bash
 cf auth login
 npm run deploy
 ```
 
-Update the Worker name and custom domain in `cloudflare.config.ts` before
-deploying to another account.
+See [`docs/deployment.md`](docs/deployment.md) for the automated build commands,
+Preview behavior, and verification checklist.
 
 ## How printing works
 
