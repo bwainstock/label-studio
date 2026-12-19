@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createQrLayer,
+  createStickerLayer,
   createTextLayer,
   duplicateLayer,
   moveLayer,
@@ -40,5 +41,15 @@ describe("editor document operations", () => {
       first.id,
       second.id,
     ]);
+  });
+
+  it("fits image stickers without distorting their aspect ratio", () => {
+    const sticker = createStickerLayer("nelko:123", {
+      width: 200,
+      height: 100,
+    });
+
+    expect(sticker.width).toBe(92);
+    expect(sticker.height).toBe(46);
   });
 });

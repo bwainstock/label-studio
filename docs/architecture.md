@@ -11,7 +11,10 @@ history, selection, or responsive layout.
 | `src/useHistoryState.ts` | `state`, `setState`, `undo`, `redo` | Bounded document history |
 | `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, selection transforms, snapping, centering, and full-resolution export |
 | `src/templates.ts` | `EDITOR_TEMPLATES` | Replaces the editable document with a preset while preserving an uploaded photo |
-| `src/stickerCatalog.ts` | sticker definitions and data URLs | Original monochrome SVG assets |
+| `src/stickerCatalog.ts` | sticker lookup and image sources | Original SVGs plus registered Nelko materials |
+| `src/nelkoMaterialCatalog.ts` | local catalog loader and stable Nelko sticker IDs | Validates the generated catalog and resolves same-origin artwork |
+| `src/offlineCache.ts` | offline preparation state and cache orchestration | Registers the service worker and resumably caches the shell and material library |
+| `public/service-worker.js` | same-origin cache-first/network-first routing | Serves the editor and material assets after connectivity is removed |
 | `src/App.tsx` | page UI | Coordinates editor modules, printer connection, preview, and controls |
 
 ## Editor document
@@ -48,8 +51,26 @@ Templates operate on complete documents and declare their target media and
 orientation. They keep the existing photo as the back layer and replace other
 objects with the template overlays.
 
-Stickers are local SVG definitions designed for monochrome thermal output.
+Stickers are local assets designed for monochrome thermal output. The original
+set is defined as inline SVG. The authorized Nelko material library is synced
+into `public/nelko-materials`, loaded from the same origin, and paginated in the
+picker so thousands of images are never mounted at once.
+
 Prefer simple silhouettes and thick strokes that survive 203-DPI printing.
+Bitmap sticker layers preserve the source aspect ratio when first placed.
+
+## Offline availability
+
+The app automatically prepares itself for offline use after first load. The
+current app shell and versioned material URLs are stored in Cache Storage.
+Partial material downloads resume on the next visit, and the header reports
+progress until all assets are available. Users should wait for **Ready offline**
+before removing connectivity.
+
+Navigation and the catalog use network-first service-worker handling so a new
+deployment is discovered while online. Hashed application assets and material
+files use cache-first handling, with SHA-derived material query versions to
+prevent stale artwork after a catalog refresh.
 
 ## Completion criteria
 

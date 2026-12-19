@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "deploy": "npm run build && npm run deploy:prebuilt",
+    "deploy": "node scripts/deploy-production.mjs",
     "deploy:prebuilt": "cf deploy dist",
     "deploy:preview": "npm test && npm run build && cf previews deploy dist",
+    "sync:nelko-assets": "node scripts/sync-nelko-assets.mjs",
     "test": "vitest run",
     "preview": "vite preview"
   },

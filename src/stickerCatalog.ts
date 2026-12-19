@@ -1,3 +1,8 @@
+import {
+  getNelkoMaterial,
+  nelkoMaterialSource,
+} from "./nelkoMaterialCatalog";
+
 export type StickerCategory = "packaging" | "shapes" | "contact" | "decorative";
 
 export interface StickerDefinition {
@@ -5,6 +10,14 @@ export interface StickerDefinition {
   name: string;
   category: StickerCategory;
   svg: string;
+}
+
+export interface StickerInfo {
+  id: string;
+  name: string;
+  imageSource: string;
+  naturalWidth: number;
+  naturalHeight: number;
 }
 
 const svg = (body: string) =>
@@ -115,12 +128,33 @@ export const STICKERS: StickerDefinition[] = [
   },
 ];
 
-export function getSticker(id: string): StickerDefinition | undefined {
-  return STICKERS.find((sticker) => sticker.id === id);
+const stickersById = new Map(STICKERS.map((sticker) => [sticker.id, sticker]));
+
+export function getSticker(id: string): StickerInfo | undefined {
+  const definition = stickersById.get(id);
+  if (definition) {
+    return {
+      id,
+      name: definition.name,
+      imageSource: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+        definition.svg,
+      )}`,
+      naturalWidth: 100,
+      naturalHeight: 100,
+    };
+  }
+
+  const material = getNelkoMaterial(id);
+  if (!material) return undefined;
+  return {
+    id,
+    name: `Nelko material #${material.id}`,
+    imageSource: nelkoMaterialSource(material),
+    naturalWidth: material.width,
+    naturalHeight: material.height,
+  };
 }
 
-export function stickerDataUrl(id: string): string {
-  const definition = getSticker(id);
-  if (!definition) return "";
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(definition.svg)}`;
+export function stickerImageSource(id: string): string {
+  return getSticker(id)?.imageSource ?? "";
 }

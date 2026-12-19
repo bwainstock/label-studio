@@ -14,12 +14,12 @@ custom domains, or deployment commands.
 The app is static and client-side. Deployment must not introduce a server-side
 image or design upload path.
 
-## Automated deployment
+## Merge-driven deployment
 
 Cloudflare Workers Builds is connected directly to the GitHub repository:
 
-- Every commit on `main` runs `npm test`, builds the app, and deploys
-  production.
+- Every pull request merged to `main` runs `npm test`, builds the app, and
+  deploys production.
 - Every commit on another repository branch creates or updates an isolated
   Worker Preview.
 - Pull requests receive a Cloudflare comment containing the stable branch
@@ -36,6 +36,8 @@ Preview command: npm run deploy:preview
 
 The Preview command owns validation, compilation, and deployment so it works
 from a clean checkout without depending on a separate Preview build phase.
+`deploy:prebuilt` and `deploy:preview` are CI entry points owned by Cloudflare
+Workers Builds.
 
 Run the one-time setup wizard when connecting or repairing the GitHub
 integration:
@@ -52,34 +54,16 @@ Existing Workers require a one-time, irreversible migration from legacy
 version builds to isolated Worker Previews. The setup wizard walks through that
 switch and enables the public `workers.dev` Preview host.
 
-## Manual production deployment
+## GitHub delivery workflow
 
-Authenticate through Cloudflare OAuth:
+1. Push a branch and open a pull request.
+2. Validate the Worker Preview attached to the pull request.
+3. Merge the pull request to `main`.
+4. Let Cloudflare Workers Builds deploy production.
+5. Run the production verification checklist below.
 
-```bash
-cf auth login
-```
-
-Run the repository deployment script:
-
-```bash
-npm run deploy
-```
-
-The script runs the production build before `cf deploy dist`.
-
-## Manual Preview deployment
-
-Validate and build the current branch, then create or update its Worker
-Preview:
-
-```bash
-npm run deploy:preview
-```
-
-Preview deployments use a public `workers.dev` URL and do not attach the
-production custom domain. `previewUrls: true` enables the Preview host while
-`workersDev: false` keeps the production `workers.dev` route disabled.
+Local `npm run deploy` exits with these instructions. Preview and production
+deploy commands run only inside the repository-connected Cloudflare build.
 
 ## Verify
 
@@ -89,7 +73,9 @@ After deployment:
 2. Fetch a deep path and confirm SPA fallback returns the app.
 3. Open the public site in a supported browser.
 4. Exercise the behavior changed by the deployment.
-5. Perform a physical print when printing invariants changed.
+5. Wait for **Ready offline**, disable connectivity, reload, and confirm the
+   editor and material picker still work.
+6. Perform a physical print when printing invariants changed.
 
 For a branch Preview, confirm Cloudflare returned both the stable Preview URL
 and immutable deployment URL, then repeat the browser-specific checks affected
