@@ -102,6 +102,12 @@ Tests cover editor document operations, orientation and physical-media
 rotation, bitmap polarity, thermal reconstruction, TSPL framing, Bluetooth
 write pacing, and browser support detection.
 
+## Contributing and agent guidance
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) describes the contribution workflow.
+- [`AGENTS.md`](AGENTS.md) is the canonical instruction file for coding agents.
+- [`CLAUDE.md`](CLAUDE.md) loads the same instructions for Claude Code.
+
 ## Privacy
 
 - Images remain local to the browser.
