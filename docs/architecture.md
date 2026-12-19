@@ -1,7 +1,7 @@
 # Architecture
 
-Read this document when changing the editor model, canvas, templates, stickers,
-history, selection, or responsive layout.
+Read this document when changing the editor model, canvas, stickers, history,
+selection, or responsive layout.
 
 ## Module map
 
@@ -10,7 +10,6 @@ history, selection, or responsive layout.
 | `src/editorModel.ts` | `EditorDocument`, layer constructors, layer operations | Ordered printable objects and immutable document changes |
 | `src/useHistoryState.ts` | `state`, `setState`, `undo`, `redo` | Bounded document history |
 | `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, selection transforms, snapping, centering, and full-resolution export |
-| `src/templates.ts` | `EDITOR_TEMPLATES` | Replaces the editable document with a preset while preserving an uploaded photo |
 | `src/stickerCatalog.ts` | sticker lookup and image sources | Original SVGs plus registered Nelko materials |
 | `src/nelkoMaterialCatalog.ts` | local catalog loader and stable Nelko sticker IDs | Validates the generated catalog and resolves same-origin artwork |
 | `src/offlineCache.ts` | offline preparation state and cache orchestration | Registers the service worker and resumably caches the shell and material library |
@@ -45,11 +44,7 @@ tests on the same seam used by the UI.
 Responsive scaling is display-only. Print resolution and layer coordinates must
 remain independent from screen size.
 
-## Templates and stickers
-
-Templates operate on complete documents and declare their target media and
-orientation. They keep the existing photo as the back layer and replace other
-objects with the template overlays.
+## Stickers
 
 Stickers are local assets designed for monochrome thermal output. The original
 set is defined as inline SVG. The authorized Nelko material library is synced
