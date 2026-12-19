@@ -46,7 +46,8 @@ Builds. Runtime and Preview behavior remain defined by
 
 Existing Workers require a one-time, irreversible migration from legacy
 version builds to isolated Worker Previews. The setup wizard walks through that
-switch and enables the public `workers.dev` Preview host.
+switch, restores the Preview Base build command, and enables the public
+`workers.dev` Preview host.
 
 ## Manual production deployment
 

@@ -216,6 +216,8 @@ step "If Set up Worker Previews appears, select Set up."
 step "Confirm Preview settings are configured; this static app has no bindings."
 step "Set the new Preview command to: npm run deploy:preview"
 step "Confirm the irreversible switch to Worker Previews."
+step "In Previews Base, set Build command to: npm test && npm run build"
+step "Confirm Preview command remains: npm run deploy:preview"
 step "Open Domains and enable Preview under Worker URL."
 pause "Continue after Preview URLs are enabled."
 
