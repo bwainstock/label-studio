@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.cloudflare/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+*.apk
+vite.config.js
+vite.config.d.ts
+.DS_Store

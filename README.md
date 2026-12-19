@@ -1,0 +1,125 @@
+# Label Studio
+
+A privacy-first, client-side label designer and Bluetooth printer for the
+**Nelko PL70e-BT**. Compose text, photos, QR codes, playful templates, and
+monochrome stickers in the browser, preview the exact thermal bitmap, then send
+it directly to the printer over Bluetooth Low Energy.
+
+**Live app:** [printer.b4rry.net](https://printer.b4rry.net)
+
+![Label Studio editor](docs/assets/label-studio.png)
+
+## Highlights
+
+- Direct PL70e-BT discovery and printing through Web Bluetooth
+- Text, photo, QR-code, and sticker layers
+- Move, resize, rotate, crop, duplicate, reorder, lock, hide, and center layers
+- Undo and redo
+- Playful 4x6 photo-booth templates
+- Standard thermal-label sizes with portrait and landscape composition
+- Exact black-and-white thermal output preview
+- Adjustable density, threshold, dithering, inversion, and copy count
+- Responsive desktop and mobile editor
+- Client-side processing: uploaded photos never leave the browser
+
+## Browser support
+
+| Platform | Recommended browser | Notes |
+|---|---|---|
+| macOS | Chrome or Edge | Web Bluetooth works directly |
+| Android | Chrome, Edge, Samsung Internet, or Opera | Web Bluetooth works directly |
+| iPhone/iPad | [Bluefy](https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055) | Safari and Chrome on iOS do not expose Web Bluetooth |
+
+The printer accepts one Bluetooth connection at a time. Disconnect it from the
+NELKO/Shipping Printer Pro app or another computer before discovering it here.
+
+## Quick start
+
+Requirements:
+
+- Node.js 22+
+- npm
+- A Chromium browser with Web Bluetooth
+- A powered-on PL70e-BT within Bluetooth range
+
+```bash
+npm install
+npm run dev
+```
+
+Open the localhost URL printed by Vite, click **Discover printer**, choose the
+`PL70e-BT_*` device, compose a label, inspect **Thermal preview**, and print.
+
+## Production build
+
+```bash
+npm test
+npm run build
+npm run preview
+```
+
+The production output is a static client-side application in `dist/`.
+
+## Deploying to Cloudflare
+
+The included `cloudflare.config.ts` deploys the static application as a
+Cloudflare Worker with Static Assets.
+
+```bash
+cf auth login
+npm run deploy
+```
+
+Update the Worker name and custom domain in `cloudflare.config.ts` before
+deploying to another account.
+
+## How printing works
+
+1. The editor renders the design with React and Konva.
+2. The label is exported at the PL70e's native 203 DPI.
+3. Photos are converted to monochrome with thresholding or Floyd-Steinberg
+   dithering.
+4. The bitmap is encoded as TSPL and streamed to the printer's BLE GATT write
+   characteristic.
+5. Landscape artwork is rotated into the printer's fixed physical media feed,
+   avoiding printhead clipping.
+
+The main modules are:
+
+- `src/editorModel.ts` — ordered printable layers and layer operations
+- `src/LabelCanvas.tsx` — interactive canvas and full-resolution export
+- `src/printer.ts` — rasterization, thermal preview, TSPL, and BLE transport
+- `src/templates.ts` — photo-booth template definitions
+- `src/stickerCatalog.ts` — original monochrome SVG sticker set
+
+## Testing
+
+```bash
+npm test
+```
+
+Tests cover editor document operations, orientation and physical-media
+rotation, bitmap polarity, thermal reconstruction, TSPL framing, Bluetooth
+write pacing, and browser support detection.
+
+## Privacy
+
+- Images remain local to the browser.
+- No application backend, account, analytics, or upload service is required.
+- Bluetooth permission is granted by the browser for a user-selected device.
+- Cloudflare serves only the static application assets.
+
+## Research and acknowledgements
+
+- The BLE/TSPL investigation was informed by
+  [Orbsa/Nelko-PL70e-CUPS](https://github.com/Orbsa/Nelko-PL70e-CUPS).
+- The product-feature comparison behind the roadmap is documented in
+  [`docs/printer-app-feature-research.md`](docs/printer-app-feature-research.md).
+- NELKO, PL70e-BT, and other product names are trademarks of their respective
+  owners. This is an independent project.
+
+## Project status
+
+The app has been tested with a Nelko PL70e-BT on macOS and iPhone through
+Bluefy. Printer firmware variants may expose different BLE characteristics;
+the transport includes the known PL70e write channels.

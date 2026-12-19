@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8d77d"/>
+      <stop offset="0.55" stop-color="#e78b72"/>
+      <stop offset="1" stop-color="#7b709f"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#56795d"/>
+      <stop offset="1" stop-color="#263c35"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="925" cy="170" r="95" fill="#fff1b1"/>
+  <path d="M0 520 230 265 430 470 650 205 900 500 1070 320 1200 510V800H0Z" fill="#3f5655"/>
+  <path d="M0 585 310 380 520 570 805 355 1200 610V800H0Z" fill="#789078"/>
+  <rect y="620" width="1200" height="180" fill="url(#ground)"/>
+  <path d="M0 690c170-55 285-45 430 5s315 55 470 0 240-60 300-30v135H0Z" fill="#1d302d"/>
+  <g fill="#f7f3df">
+    <circle cx="150" cy="120" r="12"/>
+    <circle cx="205" cy="165" r="8"/>
+    <circle cx="1080" cy="105" r="10"/>
+    <circle cx="1115" cy="150" r="6"/>
+  </g>
+  <text x="64" y="106" fill="#fffaf0" font-family="Georgia, serif" font-size="54" font-weight="700">WEEKEND ADVENTURES</text>
+  <text x="68" y="158" fill="#fffaf0" font-family="Arial, sans-serif" font-size="24" letter-spacing="8">PRINT THE MOMENT</text>
+</svg>
