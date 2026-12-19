@@ -9,6 +9,40 @@ it directly to the printer over Bluetooth Low Energy.
 
 ![Label Studio editor](docs/assets/label-studio.png)
 
+## Make a change with Claude
+
+Paste the prompt below into Claude Code from any directory. Claude will clone
+the repository, load its instructions, and then ask what you want changed.
+
+```text
+Set up a working copy of the Label Studio repository and help me contribute a
+change.
+
+Repository: https://github.com/bwainstock/label-studio
+
+Use your terminal to complete this workflow:
+
+1. Verify that Git, GitHub CLI, Node.js, and npm are available. Run
+   `gh auth status`. If GitHub authentication requires user interaction, tell
+   me the exact command to run and wait for me to finish it.
+2. Clone the repository into a new directory without overwriting any existing
+   files, then enter the cloned repository.
+3. Read `CLAUDE.md` and follow every instruction and context pointer it loads.
+   Read the repository files directly instead of asking me to provide them.
+4. Ask me what feature, fix, or other change I want.
+5. Fetch the latest canonical `main` branch and create a descriptive topic
+   branch from it.
+6. Implement my request using the repository's existing patterns and complete
+   every validation required by its instructions.
+7. Commit the finished change. Push the topic branch directly if my GitHub
+   account has write access. Otherwise, create a fork with GitHub CLI, push the
+   branch to that fork, and open the pull request against
+   `bwainstock/label-studio`.
+8. Open a pull request targeting `main`. Do not deploy or merge it. Report the
+   pull request URL, completed validation, and any manual or physical testing
+   that remains.
+```
+
 ## Highlights
 
 - Direct PL70e-BT discovery and printing through Web Bluetooth
