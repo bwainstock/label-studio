@@ -13,6 +13,8 @@ it directly to the printer over Bluetooth Low Energy.
 
 Paste the prompt below into Claude Code from any directory. Claude will clone
 the repository, load its instructions, and then ask what you want changed.
+The GitHub account running Claude needs write access to this repository so its
+branch receives an automatic Cloudflare Preview.
 
 ```text
 Set up a working copy of the Label Studio repository and help me contribute a
@@ -30,17 +32,23 @@ Use your terminal to complete this workflow:
 3. Read `CLAUDE.md` and follow every instruction and context pointer it loads.
    Read the repository files directly instead of asking me to provide them.
 4. Ask me what feature, fix, or other change I want.
-5. Fetch the latest canonical `main` branch and create a descriptive topic
-   branch from it.
+5. Fetch the latest canonical `main` branch and create a branch named
+   `claude-<short-description>` using only lowercase letters, numbers, and
+   hyphens.
 6. Implement my request using the repository's existing patterns and complete
    every validation required by its instructions.
-7. Commit the finished change. Push the topic branch directly if my GitHub
-   account has write access. Otherwise, create a fork with GitHub CLI, push the
-   branch to that fork, and open the pull request against
-   `bwainstock/label-studio`.
-8. Open a pull request targeting `main`. Do not deploy or merge it. Report the
-   pull request URL, completed validation, and any manual or physical testing
-   that remains.
+7. Commit the finished change and push the branch directly to
+   `bwainstock/label-studio`. If my account lacks write access, stop and explain
+   that repository collaborator access is required; do not create a fork.
+8. Open a pull request targeting `main`. Do not merge it.
+9. Wait for the `Workers Builds: nelko-label-studio` pull request check. If it
+   fails, inspect the build details, fix the failure, push the correction, and
+   wait again until the check passes.
+10. Read the Cloudflare pull request comment and verify the stable branch URL:
+    `https://<branch-name>-nelko-label-studio.tigren.workers.dev`. Also capture
+    the immutable deployment URL from the comment when present.
+11. Report the pull request URL, stable Preview URL, immutable deployment URL,
+    completed validation, and any manual or physical testing that remains.
 ```
 
 ## Highlights
