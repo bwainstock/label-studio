@@ -28,10 +28,14 @@ Cloudflare Workers Builds is connected directly to the GitHub repository:
 Workers Builds uses these repository-owned commands:
 
 ```text
-Build command: npm test && npm run build
-Deploy command: npm run deploy:prebuilt
+Production build command: npm test && npm run build
+Production deploy command: npm run deploy:prebuilt
+Preview build command: leave empty
 Preview command: npm run deploy:preview
 ```
+
+The Preview command owns validation, compilation, and deployment so it works
+from a clean checkout without depending on a separate Preview build phase.
 
 Run the one-time setup wizard when connecting or repairing the GitHub
 integration:
@@ -46,8 +50,7 @@ Builds. Runtime and Preview behavior remain defined by
 
 Existing Workers require a one-time, irreversible migration from legacy
 version builds to isolated Worker Previews. The setup wizard walks through that
-switch, restores the Preview Base build command, and enables the public
-`workers.dev` Preview host.
+switch and enables the public `workers.dev` Preview host.
 
 ## Manual production deployment
 
@@ -67,11 +70,10 @@ The script runs the production build before `cf deploy dist`.
 
 ## Manual Preview deployment
 
-Build the current branch, then create or update its Worker Preview:
+Validate and build the current branch, then create or update its Worker
+Preview:
 
 ```bash
-npm test
-npm run build
 npm run deploy:preview
 ```
 
