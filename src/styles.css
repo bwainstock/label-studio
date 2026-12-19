@@ -37,7 +37,11 @@ button:disabled {
 }
 
 main {
+  display: flex;
+  height: 100dvh;
   min-height: 100vh;
+  overflow: hidden;
+  flex-direction: column;
 }
 
 .topbar {
@@ -266,8 +270,10 @@ button.offline-cache-pill {
 .workspace {
   display: grid;
   grid-template-columns: minmax(245px, 285px) minmax(420px, 1fr) minmax(245px, 285px);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1px;
-  min-height: calc(100vh - 92px);
+  min-height: 0;
+  flex: 1;
   background: #c8cabe;
 }
 
@@ -277,7 +283,10 @@ button.offline-cache-pill {
 }
 
 .panel {
+  min-height: 0;
   padding: 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .panel section {
@@ -648,6 +657,7 @@ input[type="checkbox"] {
 .canvas-column {
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
 }
 
@@ -675,7 +685,7 @@ input[type="checkbox"] {
 
 .canvas-viewport {
   flex: 1;
-  min-height: 38rem;
+  min-height: 0;
   padding: 2.5rem;
   overflow: hidden;
   background-color: #dfe1d7;
@@ -770,38 +780,75 @@ input[type="checkbox"] {
 @media (max-width: 1080px) {
   .workspace {
     grid-template-columns: minmax(230px, 270px) 1fr;
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .controls-panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .canvas-column {
+    grid-column: 2;
+    grid-row: 1 / -1;
   }
 
   .print-panel {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
+    grid-column: 1;
+    grid-row: 2;
   }
 }
 
 @media (max-width: 740px) {
+  main {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
   .topbar,
-  .printer-actions,
-  .canvas-heading {
+  .printer-actions {
     align-items: stretch;
     flex-direction: column;
   }
 
   .workspace {
     display: flex;
+    min-height: 0;
     flex-direction: column;
   }
 
+  .panel {
+    overflow: visible;
+  }
+
   .canvas-column {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    height: 55dvh;
+    min-height: 15rem;
+    max-height: 30rem;
     order: -1;
+    box-shadow: 0 8px 24px rgba(24, 29, 21, 0.18);
+  }
+
+  .canvas-heading {
+    align-items: center;
+    padding: 0.7rem 1rem;
+  }
+
+  .canvas-heading h2 {
+    margin-top: 0.1rem;
+    font-size: 1rem;
+  }
+
+  .canvas-heading > p {
+    display: none;
   }
 
   .canvas-viewport {
-    flex: none;
-    height: calc(100dvh - 16rem);
-    min-height: 18rem;
-    max-height: 34rem;
+    min-height: 0;
     padding: 0.8rem;
   }
 
