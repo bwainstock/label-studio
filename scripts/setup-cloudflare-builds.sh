@@ -183,7 +183,7 @@ finish() {
 # STAGES
 # ──────────────────────────────────────────────────────────────────────────
 
-TOTAL_STAGES=3
+TOTAL_STAGES=4
 
 banner "Label Studio · Cloudflare Workers Builds"
 
@@ -207,6 +207,19 @@ step "Root directory: leave empty"
 step "Enable Preview Builds for non-production branches."
 step "Keep the automatically generated, repository-scoped build API token."
 pause "Save the build configuration, then press Enter."
+
+stage "Enable isolated Worker Previews"
+say "Existing Workers require a one-time migration to isolated branch Previews."
+open_url "https://dash.cloudflare.com/?to=/:account/workers-and-pages"
+step "Open nelko-label-studio → Settings → Builds."
+step "If Set up Worker Previews appears, select Set up."
+step "Confirm Preview settings are configured; this static app has no bindings."
+step "Set the new Preview command to: npm run deploy:preview"
+step "Confirm the irreversible switch to Worker Previews."
+step "In Previews Base, leave Build command empty."
+step "Confirm Preview command is: npm run deploy:preview"
+step "Open Domains and enable Preview under Worker URL."
+pause "Continue after Preview URLs are enabled."
 
 stage "Confirm the deployment contract"
 open_url "https://dash.cloudflare.com/?to=/:account/workers-and-pages"
