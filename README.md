@@ -91,6 +91,15 @@ npm run dev
 
 Open the localhost URL printed by Vite, click **Discover printer**, choose the
 `PL70e-BT_*` device, compose a label, inspect **Thermal preview**, and print.
+The header downloads the app and full material library in the background;
+wait for **Ready offline** before disconnecting Wi-Fi.
+
+The checked-in Nelko material library can be refreshed from the authorized
+public catalog with:
+
+```bash
+npm run sync:nelko-assets
+```
 
 ## Production build
 
@@ -116,12 +125,9 @@ builds:
 ./scripts/setup-cloudflare-builds.sh
 ```
 
-For a manual production deployment, authenticate through Cloudflare OAuth:
-
-```bash
-cf auth login
-npm run deploy
-```
+Production is released only by merging a pull request to `main`. The local
+`npm run deploy` command exits with that workflow reminder; Cloudflare's
+repository-scoped build owns the actual deployment.
 
 See [`docs/deployment.md`](docs/deployment.md) for the automated build commands,
 Preview behavior, and verification checklist.
@@ -143,7 +149,11 @@ The main modules are:
 - `src/LabelCanvas.tsx` — interactive canvas and full-resolution export
 - `src/printer.ts` — rasterization, thermal preview, TSPL, and BLE transport
 - `src/templates.ts` — photo-booth template definitions
-- `src/stickerCatalog.ts` — original monochrome SVG sticker set
+- `src/stickerCatalog.ts` — original SVG stickers and unified sticker lookup
+- `src/nelkoMaterialCatalog.ts` — local Nelko material catalog loading
+- `src/offlineCache.ts` — resumable offline preparation and progress
+- `public/service-worker.js` — offline request handling
+- `public/nelko-materials/` — same-origin Nelko PNG/SVG artwork and metadata
 
 ## Testing
 
@@ -165,6 +175,7 @@ write pacing, and browser support detection.
 
 - Images remain local to the browser.
 - No application backend, account, analytics, or upload service is required.
+- The app shell and material library are cached locally for offline use.
 - Bluetooth permission is granted by the browser for a user-selected device.
 - Cloudflare serves only the static application assets.
 
@@ -172,6 +183,8 @@ write pacing, and browser support detection.
 
 - The BLE/TSPL investigation was informed by
   [Orbsa/Nelko-PL70e-CUPS](https://github.com/Orbsa/Nelko-PL70e-CUPS).
+- The Nelko material artwork is included with permission from the company and
+  retains its source IDs in `public/nelko-materials/catalog.json`.
 - The product-feature comparison behind the roadmap is documented in
   [`docs/printer-app-feature-research.md`](docs/printer-app-feature-research.md).
 - NELKO, PL70e-BT, and other product names are trademarks of their respective

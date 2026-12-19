@@ -28,4 +28,5 @@ devices while testing.
 
 Describe the user-visible outcome, the invariant affected, and the strongest
 validation performed. Include a screenshot for editor changes and the physical
-result for print-pipeline changes.
+result for print-pipeline changes. Merging a pull request to `main` is the only
+production deployment path.

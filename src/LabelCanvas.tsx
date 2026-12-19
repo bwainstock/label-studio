@@ -21,7 +21,7 @@ import {
   updateLayer,
 } from "./editorModel";
 import { shouldRotateForPrint } from "./labelPresets";
-import { stickerDataUrl } from "./stickerCatalog";
+import { stickerImageSource } from "./stickerCatalog";
 
 export const EDITOR_PIXELS_PER_MM = 4;
 export const PRINT_DOTS_PER_MM = 203 / 25.4;
@@ -169,7 +169,7 @@ function StickerNode({
   onChange,
   onDragMove,
 }: LayerNodeProps<StickerLayer>) {
-  const [image] = useImage(stickerDataUrl(layer.stickerId), "anonymous");
+  const [image] = useImage(stickerImageSource(layer.stickerId), "anonymous");
   if (!image) return null;
   return (
     <KonvaImage

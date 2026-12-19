@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 *.tsbuildinfo
 *.apk
+/apk/
 vite.config.js
 vite.config.d.ts
 .DS_Store

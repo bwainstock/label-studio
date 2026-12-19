@@ -79,6 +79,47 @@ main {
   gap: 0.75rem;
 }
 
+.offline-cache-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.2rem;
+  padding: 0.45rem 0.75rem;
+  color: #c6c8bd;
+  background: #292c25;
+  border: 1px solid #40443a;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+button.offline-cache-pill {
+  cursor: pointer;
+}
+
+.offline-status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: #d7ad55;
+  border-radius: 50%;
+}
+
+.offline-cache-pill.ready .offline-status-dot {
+  background: #b9d765;
+  box-shadow: 0 0 0 4px rgba(185, 215, 101, 0.12);
+}
+
+.offline-cache-pill.error {
+  color: #ffd2cb;
+  border-color: #8e4a42;
+}
+
+.offline-cache-pill.error .offline-status-dot,
+.offline-cache-pill.unsupported .offline-status-dot {
+  background: #dc7065;
+}
+
 .connection-pill {
   display: inline-flex;
   align-items: center;
@@ -495,6 +536,16 @@ input[type="checkbox"] {
   height: 2rem;
 }
 
+.sticker-grid img {
+  width: 2.8rem;
+  height: 2.8rem;
+  object-fit: contain;
+}
+
+.nelko-sticker-grid button {
+  min-height: 4.5rem;
+}
+
 .sticker-grid small {
   width: 100%;
   margin-top: 0.25rem;
@@ -502,6 +553,35 @@ input[type="checkbox"] {
   font-size: 0.58rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.catalog-status {
+  margin: 0.8rem 0 0;
+  color: #64705e;
+  font-size: 0.72rem;
+}
+
+.catalog-status.error {
+  color: #9a3e34;
+}
+
+.sticker-pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.6rem;
+}
+
+.sticker-pagination .button {
+  min-height: 2.15rem;
+  padding: 0 0.45rem;
+}
+
+.sticker-pagination span {
+  color: #62685d;
+  font-size: 0.68rem;
+  font-weight: 800;
 }
 
 .layer-list {

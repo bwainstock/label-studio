@@ -14,8 +14,9 @@ desktop/mobile editing experience.
 4. Run `npm test` and `npm run build`.
 5. Physically print when changing rasterization, orientation, TSPL, QR output,
    BLE transport, media sizing, or printer settings.
-6. Deploy only when the user explicitly requests it. Verify the public asset
-   hashes and the affected behavior after deployment.
+6. Deliver production through a merged GitHub pull request. Cloudflare Workers
+   Builds owns deployment; verify public asset hashes and affected behavior
+   after the merge-triggered release.
 
 The change is complete when automated checks pass and every affected physical
 or browser-specific invariant has been exercised at its real seam.
@@ -32,6 +33,8 @@ or browser-specific invariant has been exercised at its real seam.
 - The printer accepts one BLE central at a time.
 - iPhone printing uses Bluefy. Safari and Chrome on iOS do not expose Web
   Bluetooth directly.
+- Production releases originate from GitHub merges to `main`; Cloudflare
+  Workers Builds performs the deployment.
 - Generated output, dependencies, credentials, APKs, and local Cloudflare state
   remain untracked.
 

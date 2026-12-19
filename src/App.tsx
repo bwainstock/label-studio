@@ -1,4 +1,4 @@
-import { ChangeEvent, useMemo, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import LabelCanvas, {
   EDITOR_PIXELS_PER_MM,
   LabelCanvasHandle,
@@ -24,6 +24,19 @@ import {
   Orientation,
 } from "./labelPresets";
 import {
+  loadNelkoMaterialCatalog,
+  nelkoMaterialSource,
+  nelkoStickerId,
+  type NelkoMaterial,
+  type NelkoMaterialCatalog,
+  type NelkoMaterialCategory,
+} from "./nelkoMaterialCatalog";
+import {
+  startOfflineCache,
+  subscribeOfflineCache,
+  type OfflineCacheState,
+} from "./offlineCache";
+import {
   createThermalPreviewCanvas,
   discoverPrinter,
   isWebBluetoothSupported,
@@ -39,9 +52,36 @@ import { EDITOR_TEMPLATES } from "./templates";
 import { useHistoryState } from "./useHistoryState";
 
 type Notice = { kind: "success" | "error" | "info"; message: string } | null;
+type StickerLibrary = "original" | "nelko";
 
 const BLUEFY_APP_STORE_URL =
   "https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055";
+const NELKO_STICKERS_PER_PAGE = 24;
+
+function offlineCacheLabel(cache: OfflineCacheState): string {
+  if (cache.phase === "downloading") {
+    return `Offline ${cache.completed.toLocaleString()} / ${cache.total.toLocaleString()}`;
+  }
+  if (cache.phase === "ready") return "Ready offline";
+  if (cache.phase === "unsupported") return "Offline unavailable";
+  if (cache.phase === "error") return "Retry offline cache";
+  return "Preparing offline...";
+}
+
+function offlineCacheTitle(cache: OfflineCacheState): string {
+  if (cache.phase === "downloading") {
+    return "Keep this page open until all label materials are cached.";
+  }
+  if (cache.phase === "ready") {
+    return cache.persistent
+      ? "The app and all label materials are stored for offline use."
+      : "The app is ready offline, but this browser may evict cached data later.";
+  }
+  if (cache.phase === "unsupported" || cache.phase === "error") {
+    return cache.message;
+  }
+  return "Preparing the app and label materials for offline use.";
+}
 
 function App() {
   const canvasRef = useRef<LabelCanvasHandle>(null);
@@ -67,6 +107,18 @@ function App() {
   const [qrValue, setQrValue] = useState("https://printer.b4rry.net");
   const [stickerCategory, setStickerCategory] =
     useState<StickerCategory>("packaging");
+  const [stickerLibrary, setStickerLibrary] =
+    useState<StickerLibrary>("original");
+  const [nelkoCatalog, setNelkoCatalog] =
+    useState<NelkoMaterialCatalog | null>(null);
+  const [nelkoCatalogError, setNelkoCatalogError] = useState<string | null>(null);
+  const [nelkoCategoryId, setNelkoCategoryId] = useState("all");
+  const [nelkoPage, setNelkoPage] = useState(0);
+  const [offlineCache, setOfflineCache] = useState<OfflineCacheState>({
+    phase: "preparing",
+    completed: 0,
+    total: 0,
+  });
   const [thermalPreviewUrl, setThermalPreviewUrl] = useState<string | null>(null);
   const [connection, setConnection] = useState<PrinterConnection | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -91,6 +143,31 @@ function App() {
     () => iosNeedsBluefy && localStorage.getItem("bluefy-prompt-dismissed") !== "true",
   );
 
+  useEffect(() => {
+    const unsubscribe = subscribeOfflineCache(setOfflineCache);
+    void startOfflineCache();
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (stickerLibrary !== "nelko" || nelkoCatalog || nelkoCatalogError) return;
+
+    let active = true;
+    loadNelkoMaterialCatalog()
+      .then((catalog) => {
+        if (active) setNelkoCatalog(catalog);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setNelkoCatalogError(
+          error instanceof Error ? error.message : "Could not load Nelko materials.",
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [stickerLibrary, nelkoCatalog, nelkoCatalogError]);
+
   const preset = LABEL_PRESETS.find((candidate) => candidate.id === presetId)!;
   const mediaDimensions = useMemo(
     () => ({ widthMm: preset.widthMm, heightMm: preset.heightMm }),
@@ -107,6 +184,50 @@ function App() {
   const photoLayer =
     document.layers.find((layer): layer is PhotoLayer => layer.kind === "photo") ??
     null;
+  const nelkoMaterialsById = useMemo(
+    () =>
+      new Map(
+        (nelkoCatalog?.materials ?? []).map((material) => [material.id, material]),
+      ),
+    [nelkoCatalog],
+  );
+  const nelkoCategoryGroups = useMemo(() => {
+    const groups = new Map<
+      number,
+      { id: number; name: string; categories: NelkoMaterialCategory[] }
+    >();
+    for (const category of nelkoCatalog?.categories ?? []) {
+      const group = groups.get(category.groupId) ?? {
+        id: category.groupId,
+        name: category.groupName,
+        categories: [],
+      };
+      group.categories.push(category);
+      groups.set(category.groupId, group);
+    }
+    return [...groups.values()];
+  }, [nelkoCatalog]);
+  const selectedNelkoMaterials = useMemo(() => {
+    if (!nelkoCatalog) return [];
+    if (nelkoCategoryId === "all") return nelkoCatalog.materials;
+
+    const category = nelkoCatalog.categories.find(
+      (candidate) => String(candidate.id) === nelkoCategoryId,
+    );
+    if (!category) return [];
+    return category.materialIds
+      .map((id) => nelkoMaterialsById.get(id))
+      .filter((material): material is NelkoMaterial => Boolean(material));
+  }, [nelkoCatalog, nelkoCategoryId, nelkoMaterialsById]);
+  const nelkoPageCount = Math.max(
+    1,
+    Math.ceil(selectedNelkoMaterials.length / NELKO_STICKERS_PER_PAGE),
+  );
+  const safeNelkoPage = Math.min(nelkoPage, nelkoPageCount - 1);
+  const visibleNelkoMaterials = selectedNelkoMaterials.slice(
+    safeNelkoPage * NELKO_STICKERS_PER_PAGE,
+    (safeNelkoPage + 1) * NELKO_STICKERS_PER_PAGE,
+  );
 
   function placePhoto(
     source: Pick<PhotoLayer, "naturalWidth" | "naturalHeight">,
@@ -186,7 +307,13 @@ function App() {
   }
 
   function addSticker(stickerId: string) {
-    const layer = createStickerLayer(stickerId);
+    const sticker = getSticker(stickerId);
+    const layer = createStickerLayer(
+      stickerId,
+      sticker
+        ? { width: sticker.naturalWidth, height: sticker.naturalHeight }
+        : undefined,
+    );
     layer.x = (stageWidth - layer.width) / 2;
     layer.y = (stageHeight - layer.height) / 2;
     setDocument((current) => ({ layers: [...current.layers, layer] }));
@@ -328,6 +455,25 @@ function App() {
           <h1>Nelko Label Studio</h1>
         </div>
         <div className="printer-actions">
+          {offlineCache.phase === "error" ? (
+            <button
+              className="offline-cache-pill error"
+              title={offlineCacheTitle(offlineCache)}
+              onClick={() => void startOfflineCache({ retry: true })}
+            >
+              <span className="offline-status-dot" />
+              {offlineCacheLabel(offlineCache)}
+            </button>
+          ) : (
+            <span
+              className={`offline-cache-pill ${offlineCache.phase}`}
+              title={offlineCacheTitle(offlineCache)}
+              aria-live="polite"
+            >
+              <span className="offline-status-dot" />
+              {offlineCacheLabel(offlineCache)}
+            </span>
+          )}
           <span className={`connection-pill ${connection ? "connected" : ""}`}>
             <span className="status-dot" />
             {connection ? connection.device.name : "No printer"}
@@ -550,29 +696,118 @@ function App() {
 
           <section>
             <p className="section-label">Stickers</p>
-            <select
-              value={stickerCategory}
-              onChange={(event) => setStickerCategory(event.target.value as StickerCategory)}
-            >
-              <option value="packaging">Packaging</option>
-              <option value="shapes">Shapes</option>
-              <option value="contact">Contact</option>
-              <option value="decorative">Decorative</option>
-            </select>
-            <div className="sticker-grid">
-              {STICKERS.filter((sticker) => sticker.category === stickerCategory).map(
-                (sticker) => (
-                  <button
-                    key={sticker.id}
-                    title={sticker.name}
-                    onClick={() => addSticker(sticker.id)}
+            <label>
+              Library
+              <select
+                value={stickerLibrary}
+                onChange={(event) => {
+                  setStickerLibrary(event.target.value as StickerLibrary);
+                  setNelkoPage(0);
+                }}
+              >
+                <option value="original">Label Studio originals</option>
+                <option value="nelko">
+                  Nelko materials{nelkoCatalog ? ` (${nelkoCatalog.count})` : ""}
+                </option>
+              </select>
+            </label>
+            {stickerLibrary === "original" ? (
+              <>
+                <label>
+                  Category
+                  <select
+                    value={stickerCategory}
+                    onChange={(event) =>
+                      setStickerCategory(event.target.value as StickerCategory)
+                    }
                   >
-                    <span dangerouslySetInnerHTML={{ __html: sticker.svg }} />
-                    <small>{sticker.name}</small>
+                    <option value="packaging">Packaging</option>
+                    <option value="shapes">Shapes</option>
+                    <option value="contact">Contact</option>
+                    <option value="decorative">Decorative</option>
+                  </select>
+                </label>
+                <div className="sticker-grid">
+                  {STICKERS.filter(
+                    (sticker) => sticker.category === stickerCategory,
+                  ).map((sticker) => (
+                    <button
+                      key={sticker.id}
+                      title={sticker.name}
+                      onClick={() => addSticker(sticker.id)}
+                    >
+                      <span dangerouslySetInnerHTML={{ __html: sticker.svg }} />
+                      <small>{sticker.name}</small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : nelkoCatalogError ? (
+              <p className="catalog-status error">{nelkoCatalogError}</p>
+            ) : !nelkoCatalog ? (
+              <p className="catalog-status">Loading Nelko materials...</p>
+            ) : (
+              <>
+                <label>
+                  Category
+                  <select
+                    value={nelkoCategoryId}
+                    onChange={(event) => {
+                      setNelkoCategoryId(event.target.value);
+                      setNelkoPage(0);
+                    }}
+                  >
+                    <option value="all">All materials ({nelkoCatalog.count})</option>
+                    {nelkoCategoryGroups.map((group) => (
+                      <optgroup label={group.name} key={group.id}>
+                        {group.categories.map((category) => (
+                          <option value={category.id} key={category.id}>
+                            {category.name} ({category.materialIds.length})
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <div className="sticker-grid nelko-sticker-grid">
+                  {visibleNelkoMaterials.map((material) => (
+                    <button
+                      key={material.id}
+                      title={`Nelko material #${material.id}`}
+                      aria-label={`Add Nelko material ${material.id}`}
+                      onClick={() => addSticker(nelkoStickerId(material.id))}
+                    >
+                      <img
+                        src={nelkoMaterialSource(material)}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <small>#{material.id}</small>
+                    </button>
+                  ))}
+                </div>
+                <div className="sticker-pagination">
+                  <button
+                    className="button quiet"
+                    disabled={safeNelkoPage === 0}
+                    onClick={() => setNelkoPage(safeNelkoPage - 1)}
+                  >
+                    Previous
                   </button>
-                ),
-              )}
-            </div>
+                  <span>
+                    {safeNelkoPage + 1} / {nelkoPageCount}
+                  </span>
+                  <button
+                    className="button quiet"
+                    disabled={safeNelkoPage + 1 >= nelkoPageCount}
+                    onClick={() => setNelkoPage(safeNelkoPage + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </>
+            )}
           </section>
 
           <section>

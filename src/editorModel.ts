@@ -78,13 +78,24 @@ export function createQrLayer(value = "https://printer.b4rry.net"): QrLayer {
   };
 }
 
-export function createStickerLayer(stickerId: string): StickerLayer {
+export function createStickerLayer(
+  stickerId: string,
+  naturalSize?: { width: number; height: number },
+): StickerLayer {
+  const maxSize = 92;
+  const aspectRatio =
+    naturalSize && naturalSize.width > 0 && naturalSize.height > 0
+      ? naturalSize.width / naturalSize.height
+      : 1;
+  const width = aspectRatio >= 1 ? maxSize : maxSize * aspectRatio;
+  const height = aspectRatio >= 1 ? maxSize / aspectRatio : maxSize;
+
   return {
     ...baseLayer(),
     kind: "sticker",
     stickerId,
-    width: 92,
-    height: 92,
+    width,
+    height,
   };
 }
 
