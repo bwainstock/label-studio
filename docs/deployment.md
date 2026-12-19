@@ -44,6 +44,10 @@ The GitHub App connection and branch controls live in Cloudflare Workers
 Builds. Runtime and Preview behavior remain defined by
 `cloudflare.config.ts`.
 
+Existing Workers require a one-time, irreversible migration from legacy
+version builds to isolated Worker Previews. The setup wizard walks through that
+switch and enables the public `workers.dev` Preview host.
+
 ## Manual production deployment
 
 Authenticate through Cloudflare OAuth:
