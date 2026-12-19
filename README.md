@@ -1,9 +1,9 @@
 # Label Studio
 
 A privacy-first, client-side label designer and Bluetooth printer for the
-**Nelko PL70e-BT**. Compose text, photos, QR codes, playful templates, and
-monochrome stickers in the browser, preview the exact thermal bitmap, then send
-it directly to the printer over Bluetooth Low Energy.
+**Nelko PL70e-BT**. Compose text, photos, QR codes, and monochrome stickers in
+the browser, preview the exact thermal bitmap, then send it directly to the
+printer over Bluetooth Low Energy.
 
 **Live app:** [printer.b4rry.net](https://printer.b4rry.net)
 
@@ -57,7 +57,6 @@ Use your terminal to complete this workflow:
 - Text, photo, QR-code, and sticker layers
 - Move, resize, rotate, crop, duplicate, reorder, lock, hide, and center layers
 - Undo and redo
-- Playful 4x6 photo-booth templates
 - Standard thermal-label sizes with portrait and landscape composition
 - Exact black-and-white thermal output preview
 - Adjustable density, threshold, dithering, inversion, and copy count
@@ -148,7 +147,6 @@ The main modules are:
 - `src/editorModel.ts` — ordered printable layers and layer operations
 - `src/LabelCanvas.tsx` — interactive canvas and full-resolution export
 - `src/printer.ts` — rasterization, thermal preview, TSPL, and BLE transport
-- `src/templates.ts` — photo-booth template definitions
 - `src/stickerCatalog.ts` — original SVG stickers and unified sticker lookup
 - `src/nelkoMaterialCatalog.ts` — local Nelko material catalog loading
 - `src/offlineCache.ts` — resumable offline preparation and progress

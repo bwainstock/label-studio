@@ -1,4 +1,12 @@
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import LabelCanvas, {
   EDITOR_PIXELS_PER_MM,
   LabelCanvasHandle,
@@ -48,7 +56,6 @@ import {
   STICKERS,
   StickerCategory,
 } from "./stickerCatalog";
-import { EDITOR_TEMPLATES } from "./templates";
 import { useHistoryState } from "./useHistoryState";
 
 type Notice = { kind: "success" | "error" | "info"; message: string } | null;
@@ -81,6 +88,36 @@ function offlineCacheTitle(cache: OfflineCacheState): string {
     return cache.message;
   }
   return "Preparing the app and label materials for offline use.";
+}
+
+interface PanelSectionProps {
+  title: string;
+  meta?: ReactNode;
+  children: ReactNode;
+}
+
+function PanelSection({ title, meta, children }: PanelSectionProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const contentId = useId();
+
+  return (
+    <section className="panel-section">
+      <button
+        type="button"
+        className="panel-section-toggle"
+        aria-expanded={isOpen}
+        aria-controls={contentId}
+        onClick={() => setIsOpen((current) => !current)}
+      >
+        <span className="section-label">{title}</span>
+        {meta ? <span className="section-summary-meta">{meta}</span> : null}
+        <span className="panel-section-chevron" aria-hidden="true" />
+      </button>
+      <div id={contentId} className="panel-section-content" hidden={!isOpen}>
+        {children}
+      </div>
+    </section>
+  );
 }
 
 function App() {
@@ -345,15 +382,6 @@ function App() {
     setDocument((current) => moveLayer(current, selection, direction));
   }
 
-  function applyTemplate(templateId: string) {
-    const template = EDITOR_TEMPLATES.find((candidate) => candidate.id === templateId);
-    if (!template) return;
-    setPresetId(template.presetId);
-    setOrientation(template.orientation);
-    setDocument((current) => template.build(current));
-    setSelection(null);
-  }
-
   function dismissBluefyPrompt() {
     localStorage.setItem("bluefy-prompt-dismissed", "true");
     setShowBluefyPrompt(false);
@@ -549,8 +577,7 @@ function App() {
 
       <div className="workspace">
         <aside className="panel controls-panel">
-          <section>
-            <p className="section-label">Label</p>
+          <PanelSection title="Label">
             <label>
               Standard size
               <select value={presetId} onChange={(event) => setPresetId(event.target.value)}>
@@ -578,13 +605,9 @@ function App() {
             <p className="dimension-readout">
               {designDimensions.widthMm.toFixed(1)} × {designDimensions.heightMm.toFixed(1)} mm
             </p>
-          </section>
+          </PanelSection>
 
-          <section>
-            <div className="section-heading-row">
-              <p className="section-label">Edit history</p>
-              <span>{document.layers.length} layers</span>
-            </div>
+          <PanelSection title="Edit history" meta={`${document.layers.length} layers`}>
             <div className="button-row">
               <button className="button quiet" onClick={undo} disabled={!canUndo}>
                 Undo
@@ -593,26 +616,9 @@ function App() {
                 Redo
               </button>
             </div>
-          </section>
+          </PanelSection>
 
-          <section>
-            <p className="section-label">Photo templates</p>
-            <div className="template-grid">
-              {EDITOR_TEMPLATES.map((template) => (
-                <button
-                  className="template-card"
-                  key={template.id}
-                  onClick={() => applyTemplate(template.id)}
-                >
-                  <strong>{template.name}</strong>
-                  <span>{template.description}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <p className="section-label">Photo</p>
+          <PanelSection title="Photo">
             <label className="upload-button">
               Upload photo
               <input type="file" accept="image/*" onChange={handlePhotoUpload} />
@@ -626,10 +632,9 @@ function App() {
               </button>
             </div>
             <p className="help-text">Drag to move. Use the handles to resize, rotate, and crop.</p>
-          </section>
+          </PanelSection>
 
-          <section>
-            <p className="section-label">Text overlay</p>
+          <PanelSection title="Text overlay">
             <div className="inline-input">
               <input
                 value={newText}
@@ -667,10 +672,9 @@ function App() {
                 </label>
               </div>
             ) : null}
-          </section>
+          </PanelSection>
 
-          <section>
-            <p className="section-label">QR code</p>
+          <PanelSection title="QR code">
             <label>
               Link or text
               <textarea
@@ -692,10 +696,9 @@ function App() {
                 />
               </label>
             ) : null}
-          </section>
+          </PanelSection>
 
-          <section>
-            <p className="section-label">Stickers</p>
+          <PanelSection title="Stickers">
             <label>
               Library
               <select
@@ -808,13 +811,9 @@ function App() {
                 </div>
               </>
             )}
-          </section>
+          </PanelSection>
 
-          <section>
-            <div className="section-heading-row">
-              <p className="section-label">Layers</p>
-              <span>Top first</span>
-            </div>
+          <PanelSection title="Layers" meta="Top first">
             <div className="layer-list">
               {[...document.layers].reverse().map((layer) => (
                 <div
@@ -847,10 +846,9 @@ function App() {
                 </div>
               ))}
             </div>
-          </section>
+          </PanelSection>
 
-          <section>
-            <p className="section-label">Selected layer</p>
+          <PanelSection title="Selected layer">
             <div className="layer-tool-grid">
               <button className="button quiet" onClick={duplicateSelection} disabled={!selection}>
                 Duplicate
@@ -893,7 +891,7 @@ function App() {
             >
               Delete selected layer
             </button>
-          </section>
+          </PanelSection>
         </aside>
 
         <section className="canvas-column">
@@ -918,8 +916,7 @@ function App() {
         </section>
 
         <aside className="panel print-panel">
-          <section>
-            <p className="section-label">Thermal output</p>
+          <PanelSection title="Thermal output">
             <label>
               Darkness
               <div className="range-value">
@@ -965,10 +962,9 @@ function App() {
             <button className="button preview-button" onClick={handleThermalPreview}>
               Thermal preview
             </button>
-          </section>
+          </PanelSection>
 
-          <section>
-            <p className="section-label">Print</p>
+          <PanelSection title="Print">
             <label>
               Copies
               <input
@@ -990,7 +986,7 @@ function App() {
               Photos stay in this browser. Print data travels directly to the printer over
               Bluetooth.
             </p>
-          </section>
+          </PanelSection>
 
           {notice ? <div className={`notice ${notice.kind}`}>{notice.message}</div> : null}
         </aside>
