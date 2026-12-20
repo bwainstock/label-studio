@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "catalog:sticker-packs": "node scripts/build-sticker-pack-catalog.mjs",
     "deploy": "node scripts/deploy-production.mjs",
     "deploy:prebuilt": "cf deploy dist",
     "deploy:preview": "npm test && npm run build && cf previews deploy dist",

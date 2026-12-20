@@ -55,6 +55,7 @@ Use your terminal to complete this workflow:
 
 - Direct PL70e-BT discovery and printing through Web Bluetooth
 - Text, photo, QR-code, and sticker layers
+- Categorized original, Open Peeps, and Nelko sticker libraries
 - Move, resize, rotate, crop, duplicate, reorder, lock, hide, and center layers
 - Undo and redo
 - Standard thermal-label sizes with portrait and landscape composition
@@ -90,7 +91,7 @@ npm run dev
 
 Open the localhost URL printed by Vite, click **Discover printer**, choose the
 `PL70e-BT_*` device, compose a label, inspect **Thermal preview**, and print.
-The header downloads the app and full material library in the background;
+The header downloads the app and full sticker libraries in the background;
 wait for **Ready offline** before disconnecting Wi-Fi.
 
 The checked-in Nelko material library can be refreshed from the authorized
@@ -98,6 +99,13 @@ public catalog with:
 
 ```bash
 npm run sync:nelko-assets
+```
+
+The checked-in Open Peeps SVG metadata can be rebuilt after changing
+`public/sticker-packs/` with:
+
+```bash
+npm run catalog:sticker-packs
 ```
 
 ## Production build
@@ -148,9 +156,11 @@ The main modules are:
 - `src/LabelCanvas.tsx` — interactive canvas and full-resolution export
 - `src/printer.ts` — rasterization, thermal preview, TSPL, and BLE transport
 - `src/stickerCatalog.ts` — original SVG stickers and unified sticker lookup
+- `src/stickerPackCatalog.ts` — licensed local sticker-pack metadata and URLs
 - `src/nelkoMaterialCatalog.ts` — local Nelko material catalog loading
 - `src/offlineCache.ts` — resumable offline preparation and progress
 - `public/service-worker.js` — offline request handling
+- `public/sticker-packs/` — Open Peeps SVG artwork and source notes
 - `public/nelko-materials/` — same-origin Nelko PNG/SVG artwork and metadata
 
 ## Testing

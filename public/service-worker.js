@@ -84,6 +84,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  if (url.pathname.startsWith("/sticker-packs/")) {
+    event.respondWith(cacheFirst(request, MATERIAL_CACHE));
+    return;
+  }
+
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(cacheFirst(request, SHELL_CACHE));
     return;
