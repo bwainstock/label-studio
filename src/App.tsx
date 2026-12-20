@@ -166,6 +166,15 @@ function ToolIcon({ tool }: { tool: ToolId }) {
   );
 }
 
+type MobileTool = "setup" | "add" | "layers" | "print" | null;
+
+const MOBILE_TOOL_LABELS: Record<Exclude<MobileTool, null>, string> = {
+  setup: "Label setup",
+  add: "Add to label",
+  layers: "Arrange layers",
+  print: "Print label",
+};
+
 function App() {
   const canvasRef = useRef<LabelCanvasHandle>(null);
   const initialDocument = useMemo<EditorDocument>(() => {
@@ -213,6 +222,9 @@ function App() {
   const [threshold, setThreshold] = useState(150);
   const [dither, setDither] = useState(true);
   const [invert, setInvert] = useState(false);
+  const [mobileTool, setMobileTool] = useState<MobileTool>(null);
+  const mobileSheetHeadingRef = useRef<HTMLHeadingElement>(null);
+  const mobileToolTriggerRef = useRef<HTMLButtonElement>(null);
 
   const iosNeedsBluefy = needsBluefy(
     {
@@ -246,6 +258,23 @@ function App() {
     );
     return () => window.clearInterval(timer);
   }, [isPrinting]);
+
+  useEffect(() => {
+    if (!mobileTool) return;
+    mobileSheetHeadingRef.current?.focus();
+  }, [mobileTool]);
+
+  useEffect(() => {
+    if (!mobileTool) return;
+    function closeMobileSheet(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileTool(null);
+        window.requestAnimationFrame(() => mobileToolTriggerRef.current?.focus());
+      }
+    }
+    window.addEventListener("keydown", closeMobileSheet);
+    return () => window.removeEventListener("keydown", closeMobileSheet);
+  }, [mobileTool]);
 
   const preset = LABEL_PRESETS.find((candidate) => candidate.id === presetId)!;
   const mediaDimensions = useMemo(
@@ -791,7 +820,38 @@ function App() {
       ) : null}
 
       <div className="workspace">
-        <aside className="panel controls-panel">
+        <aside
+          id="mobile-edit-sheet"
+          className={`panel controls-panel ${
+            mobileTool === "setup" || mobileTool === "add" ? "mobile-sheet-open" : ""
+          }`}
+          data-active-tool={mobileTool === "setup" || mobileTool === "add" ? mobileTool : undefined}
+          aria-label="Editing tools"
+        >
+          <div className="mobile-sheet-heading">
+            <div>
+              <p className="section-label">Editing tools</p>
+              <h2
+                ref={mobileTool === "setup" || mobileTool === "add" ? mobileSheetHeadingRef : undefined}
+                tabIndex={-1}
+              >
+                {mobileTool === "setup" || mobileTool === "add"
+                  ? MOBILE_TOOL_LABELS[mobileTool]
+                  : "Editing tools"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="mobile-sheet-close"
+              aria-label="Close editing tools"
+              onClick={() => {
+                setMobileTool(null);
+                window.requestAnimationFrame(() => mobileToolTriggerRef.current?.focus());
+              }}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
           <section className="document-controls">
             <div className="section-heading-row">
               <div>
@@ -1148,7 +1208,55 @@ function App() {
           </div>
         </section>
 
-        <aside className="panel inspector-panel">
+        <aside
+          id="mobile-inspector-sheet"
+          className={`panel inspector-panel ${
+            mobileTool === "layers" || mobileTool === "print" ? "mobile-sheet-open" : ""
+          }`}
+          data-active-tool={
+            mobileTool === "layers" || mobileTool === "print" ? mobileTool : undefined
+          }
+          aria-label="Inspector and print tools"
+        >
+          <div className="mobile-sheet-heading">
+            <div>
+              <p className="section-label">
+                {mobileTool === "print" ? "Printer" : "Editing tools"}
+              </p>
+              <h2
+                ref={mobileTool === "layers" || mobileTool === "print" ? mobileSheetHeadingRef : undefined}
+                tabIndex={-1}
+              >
+                {mobileTool === "layers" || mobileTool === "print"
+                  ? MOBILE_TOOL_LABELS[mobileTool]
+                  : "Editing tools"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="mobile-sheet-close"
+              aria-label="Close tools"
+              onClick={() => {
+                setMobileTool(null);
+                window.requestAnimationFrame(() => mobileToolTriggerRef.current?.focus());
+              }}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div className="mobile-printer-status">
+            <span className={`connection-pill ${connection ? "connected" : ""}`}>
+              <span className="status-dot" />
+              {connection ? connection.device.name : "No printer"}
+            </span>
+            <button
+              className="button secondary"
+              onClick={handleDiscover}
+              disabled={isConnecting}
+            >
+              {isConnecting ? "Searching..." : connection ? "Change" : "Connect"}
+            </button>
+          </div>
           <section className="inspector-section selected-inspector">
             <div className="section-heading-row">
               <div>
@@ -1297,7 +1405,7 @@ function App() {
             )}
           </section>
 
-          <section className="inspector-section">
+          <section className="inspector-section stack-section">
             <div className="section-heading-row">
               <div>
                 <p className="section-label">Stack</p>
@@ -1343,7 +1451,7 @@ function App() {
             </div>
           </section>
 
-          <section className="inspector-section">
+          <section className="inspector-section thermal-section">
             <div className="section-heading-row">
               <div>
                 <p className="section-label">Printer rendering</p>
@@ -1439,6 +1547,89 @@ function App() {
           {notice ? <div className={`notice ${notice.kind}`}>{notice.message}</div> : null}
         </aside>
       </div>
+
+      <nav className="mobile-toolbar" aria-label="Label editing tools">
+        <button
+          type="button"
+          className={!mobileTool ? "active" : ""}
+          aria-pressed={!mobileTool}
+          onClick={() => setMobileTool(null)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3" />
+            <rect x="7.5" y="8.5" width="9" height="7" rx="1" />
+          </svg>
+          <span>Canvas</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "setup" ? "active" : ""}
+          aria-pressed={mobileTool === "setup"}
+          aria-controls="mobile-edit-sheet"
+          aria-expanded={mobileTool === "setup"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("setup");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+            <circle cx="16" cy="7" r="2" />
+            <circle cx="8" cy="17" r="2" />
+          </svg>
+          <span>Setup</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "add" ? "active" : ""}
+          aria-pressed={mobileTool === "add"}
+          aria-controls="mobile-edit-sheet"
+          aria-expanded={mobileTool === "add"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("add");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Add</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "layers" ? "active" : ""}
+          aria-pressed={mobileTool === "layers"}
+          aria-controls="mobile-inspector-sheet"
+          aria-expanded={mobileTool === "layers"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("layers");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 4 8 4-8 4-8-4 8-4Z" />
+            <path d="m4 12 8 4 8-4M4 16l8 4 8-4" />
+          </svg>
+          <span>Layers</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "print" ? "active" : ""}
+          aria-pressed={mobileTool === "print"}
+          aria-controls="mobile-inspector-sheet"
+          aria-expanded={mobileTool === "print"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("print");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
+            <path d="M7 14h10v6H7z" />
+          </svg>
+          <span>Print</span>
+        </button>
+      </nav>
     </main>
   );
 }
