@@ -1753,6 +1753,16 @@ function App() {
                   </button>
                   <button
                     className="button quiet shortcut-button"
+                    onClick={() =>
+                      updateSelectedLayer({ locked: !selectedLayer.locked })
+                    }
+                    aria-keyshortcuts="Meta+Shift+L Control+Shift+L"
+                  >
+                    <span>{selectedLayer.locked ? "Unlock" : "Lock"}</span>
+                    <kbd>⌘⇧L</kbd>
+                  </button>
+                  <button
+                    className="button quiet shortcut-button"
                     onClick={() => moveSelection("forward")}
                     aria-keyshortcuts="Meta+] Control+]"
                   >
@@ -1782,16 +1792,6 @@ function App() {
                   >
                     <span>Center V</span>
                     <kbd>⌥V</kbd>
-                  </button>
-                  <button
-                    className="button quiet shortcut-button"
-                    onClick={() =>
-                      updateSelectedLayer({ locked: !selectedLayer.locked })
-                    }
-                    aria-keyshortcuts="Meta+Shift+L Control+Shift+L"
-                  >
-                    <span>{selectedLayer.locked ? "Unlock" : "Lock"}</span>
-                    <kbd>⌘⇧L</kbd>
                   </button>
                 </div>
                 <button
