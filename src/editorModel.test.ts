@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  appendGraffitiGesture,
+  clearGraffitiLayer,
+  createGraffitiLayer,
   createQrLayer,
   createStickerLayer,
   createTextLayer,
@@ -44,12 +47,37 @@ describe("editor document operations", () => {
   });
 
   it("fits image stickers without distorting their aspect ratio", () => {
-    const sticker = createStickerLayer("nelko:123", {
+    const sticker = createStickerLayer("pack:open-stickers:technologies-it-1", {
       width: 200,
       height: 100,
     });
 
     expect(sticker.width).toBe(92);
     expect(sticker.height).toBe(46);
+  });
+
+  it("appends and clears graffiti gestures immutably", () => {
+    const layer = createGraffitiLayer();
+    const document = { layers: [layer] };
+    const gesture = {
+      id: "gesture-1",
+      tool: "pen" as const,
+      width: 6,
+      points: [{ x: 10, y: 12 }],
+    };
+
+    const updated = appendGraffitiGesture(document, layer.id, gesture);
+    expect(updated).not.toBe(document);
+    expect(updated.layers[0]).toMatchObject({ gestures: [gesture] });
+    expect(layer.gestures).toEqual([]);
+
+    const cleared = clearGraffitiLayer(updated, layer.id);
+    expect(cleared.layers[0]).toMatchObject({ gestures: [] });
+
+    const locked = {
+      layers: [{ ...updated.layers[0], locked: true }],
+    };
+    expect(appendGraffitiGesture(locked, layer.id, gesture)).toBe(locked);
+    expect(clearGraffitiLayer(locked, layer.id)).toBe(locked);
   });
 });

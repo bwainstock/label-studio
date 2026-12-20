@@ -1,9 +1,9 @@
 # Label Studio
 
 A privacy-first, client-side label designer and Bluetooth printer for the
-**Nelko PL70e-BT**. Compose text, photos, QR codes, and monochrome stickers in
-the browser, preview the exact thermal bitmap, then send it directly to the
-printer over Bluetooth Low Energy.
+**Nelko PL70e-BT**. Compose text, uploaded or captured photos, QR codes,
+monochrome stickers, and hand-drawn graffiti in the browser, preview the exact
+thermal bitmap, then send it directly to the printer over Bluetooth Low Energy.
 
 **Live app:** [printer.b4rry.net](https://printer.b4rry.net)
 
@@ -54,9 +54,11 @@ Use your terminal to complete this workflow:
 ## Highlights
 
 - Direct PL70e-BT discovery and printing through Web Bluetooth
-- Text, photo, QR-code, and sticker layers
-- Categorized original, Open Peeps, Open Stickers, and Nelko libraries
+- Text, photo, QR-code, sticker, and graffiti layers
+- Pen and mist, dense, or splatter spray drawing
+- Categorized Open Peeps and Open Stickers libraries
 - Move, resize, rotate, crop, duplicate, reorder, lock, hide, and center layers
+- Keyboard shortcuts for common selected-layer operations
 - Undo and redo
 - Standard thermal-label sizes with portrait and landscape composition
 - Exact black-and-white thermal output preview
@@ -93,13 +95,6 @@ Open the localhost URL printed by Vite, click **Discover printer**, choose the
 `PL70e-BT_*` device, compose a label, inspect **Thermal preview**, and print.
 The header downloads the app and full sticker libraries in the background;
 wait for **Ready offline** before disconnecting Wi-Fi.
-
-The checked-in Nelko material library can be refreshed from the authorized
-public catalog with:
-
-```bash
-npm run sync:nelko-assets
-```
 
 The checked-in sticker-pack metadata can be rebuilt after changing
 `public/sticker-packs/` with:
@@ -160,15 +155,14 @@ Preview behavior, and verification checklist.
 The main modules are:
 
 - `src/editorModel.ts` — ordered printable layers and layer operations
+- `src/graffiti.ts` — deterministic pen gestures and spray patterns
 - `src/LabelCanvas.tsx` — interactive canvas and full-resolution export
 - `src/printer.ts` — rasterization, thermal preview, TSPL, and BLE transport
-- `src/stickerCatalog.ts` — original SVG stickers and unified sticker lookup
+- `src/stickerCatalog.ts` — unified licensed sticker-pack lookup
 - `src/stickerPackCatalog.ts` — licensed local sticker-pack metadata and URLs
-- `src/nelkoMaterialCatalog.ts` — local Nelko material catalog loading
 - `src/offlineCache.ts` — resumable offline preparation and progress
 - `public/service-worker.js` — offline request handling
 - `public/sticker-packs/` — licensed SVG artwork and source notes
-- `public/nelko-materials/` — same-origin Nelko PNG/SVG artwork and metadata
 
 ## Testing
 
@@ -190,7 +184,7 @@ write pacing, and browser support detection.
 
 - Images remain local to the browser.
 - No application backend, account, analytics, or upload service is required.
-- The app shell and material library are cached locally for offline use.
+- The app shell and sticker packs are cached locally for offline use.
 - Bluetooth permission is granted by the browser for a user-selected device.
 - Cloudflare serves only the static application assets.
 
@@ -198,8 +192,9 @@ write pacing, and browser support detection.
 
 - The BLE/TSPL investigation was informed by
   [Orbsa/Nelko-PL70e-CUPS](https://github.com/Orbsa/Nelko-PL70e-CUPS).
-- The Nelko material artwork is included with permission from the company and
-  retains its source IDs in `public/nelko-materials/catalog.json`.
+- Open Peeps and Open Stickers provenance and permission decisions are
+  documented in
+  [`docs/open-stickers-open-peeps-research.md`](docs/open-stickers-open-peeps-research.md).
 - The product-feature comparison behind the roadmap is documented in
   [`docs/printer-app-feature-research.md`](docs/printer-app-feature-research.md).
 - NELKO, PL70e-BT, and other product names are trademarks of their respective

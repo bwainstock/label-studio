@@ -426,6 +426,7 @@ input[type="checkbox"] {
 }
 
 .dimension-readout,
+.graffiti-help,
 .help-text,
 .privacy-note {
   margin: 0.65rem 0 0;
@@ -498,6 +499,18 @@ input[type="checkbox"] {
   display: none;
 }
 
+.photo-source-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.photo-source-grid .upload-button {
+  margin-top: 0;
+  text-align: center;
+}
+
 .inline-input {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -550,10 +563,6 @@ input[type="checkbox"] {
   width: 2.8rem;
   height: 2.8rem;
   object-fit: contain;
-}
-
-.nelko-sticker-grid button {
-  min-height: 4.5rem;
 }
 
 .sticker-pack-grid button {
@@ -664,6 +673,24 @@ input[type="checkbox"] {
   margin-top: 0.75rem;
 }
 
+.shortcut-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.shortcut-button kbd {
+  color: #777e72;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+}
+
+.delete-layer-button {
+  margin-top: 0.75rem;
+}
+
 .preview-button {
   color: #27563f;
   background: #e2eee2;
@@ -737,6 +764,10 @@ input[type="checkbox"] {
   touch-action: none;
 }
 
+.graffiti-active canvas {
+  cursor: crosshair !important;
+}
+
 .range-value {
   display: grid;
   grid-template-columns: 1fr 2rem;
@@ -764,6 +795,25 @@ input[type="checkbox"] {
   background: #b9d765;
   border-color: #9ebb4d;
   font-size: 0.9rem;
+}
+
+.print-ascii {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  white-space: pre;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .notice {

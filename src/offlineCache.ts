@@ -1,17 +1,11 @@
 import {
-  loadNelkoMaterialCatalog,
-  nelkoMaterialSource,
-  type NelkoMaterial,
-  type NelkoMaterialCatalog,
-} from "./nelkoMaterialCatalog";
-import {
   STICKER_PACK_CATALOG,
   stickerPackAssetSource,
   type StickerPackAsset,
 } from "./stickerPackCatalog";
 
 const SHELL_CACHE = "label-studio-shell-v1";
-const MATERIAL_CACHE = "label-studio-materials-v1";
+const STICKER_CACHE = "label-studio-stickers-v1";
 const DOWNLOAD_CONCURRENCY = 6;
 const STORAGE_MARGIN_BYTES = 8 * 1024 * 1024;
 const CONTROL_RELOAD_KEY = "label-studio-service-worker-control-reload";
@@ -152,23 +146,6 @@ async function requestPersistentStorage(): Promise<boolean> {
   }
 }
 
-function materialRequestUrl(
-  material: NelkoMaterial,
-  origin = window.location.origin,
-): string {
-  return new URL(nelkoMaterialSource(material), origin).href;
-}
-
-export function findMissingMaterials(
-  catalog: NelkoMaterialCatalog,
-  cachedUrls: ReadonlySet<string>,
-  origin?: string,
-): NelkoMaterial[] {
-  return catalog.materials.filter(
-    (material) => !cachedUrls.has(materialRequestUrl(material, origin)),
-  );
-}
-
 function stickerPackRequestUrl(
   asset: StickerPackAsset,
   origin = window.location.origin,
@@ -176,7 +153,7 @@ function stickerPackRequestUrl(
   return new URL(stickerPackAssetSource(asset), origin).href;
 }
 
-export function findMissingStickerPackAssets(
+export function findMissingStickerAssets(
   assets: StickerPackAsset[],
   cachedUrls: ReadonlySet<string>,
   origin?: string,
@@ -225,38 +202,21 @@ async function fetchForCache(url: string): Promise<Response> {
   throw lastError;
 }
 
-async function cacheStickerAssets(
-  catalog: NelkoMaterialCatalog,
-  persistent: boolean,
-) {
-  const cache = await caches.open(MATERIAL_CACHE);
-  await cache.put(
-    "/nelko-materials/catalog.json",
-    new Response(JSON.stringify(catalog), {
-      headers: { "Content-Type": "application/json" },
-    }),
-  );
-
+async function cacheStickerAssets(persistent: boolean) {
+  const cache = await caches.open(STICKER_CACHE);
   const cachedRequests = await cache.keys();
   const cachedUrls = new Set(cachedRequests.map((request) => request.url));
-  const missingMaterials = findMissingMaterials(catalog, cachedUrls);
-  const missingStickerPackAssets = findMissingStickerPackAssets(
+  const missingStickerAssets = findMissingStickerAssets(
     STICKER_PACK_CATALOG.assets,
     cachedUrls,
   );
-  const missingAssets = [
-    ...missingMaterials.map((material) => ({
-      bytes: material.bytes,
-      url: materialRequestUrl(material),
-    })),
-    ...missingStickerPackAssets.map((asset) => ({
-      bytes: asset.bytes,
-      url: stickerPackRequestUrl(asset),
-    })),
-  ];
+  const missingAssets = missingStickerAssets.map((asset) => ({
+    bytes: asset.bytes,
+    url: stickerPackRequestUrl(asset),
+  }));
   await ensureStorageCapacity(missingAssets);
 
-  const total = catalog.count + STICKER_PACK_CATALOG.assets.length;
+  const total = STICKER_PACK_CATALOG.assets.length;
   let completed = total - missingAssets.length;
   let nextIndex = 0;
   let lastReported = completed;
@@ -290,19 +250,12 @@ async function cacheStickerAssets(
   );
 
   const desiredUrls = new Set(
-    [
-      ...catalog.materials.map((material) => materialRequestUrl(material)),
-      ...STICKER_PACK_CATALOG.assets.map((asset) =>
-        stickerPackRequestUrl(asset),
-      ),
-    ],
+    STICKER_PACK_CATALOG.assets.map((asset) => stickerPackRequestUrl(asset)),
   );
   for (const request of await cache.keys()) {
     const url = new URL(request.url);
     if (
-      (url.pathname.startsWith("/nelko-materials/") ||
-        url.pathname.startsWith("/sticker-packs/")) &&
-      url.pathname !== "/nelko-materials/catalog.json" &&
+      url.pathname.startsWith("/sticker-packs/") &&
       !desiredUrls.has(request.url)
     ) {
       await cache.delete(request);
@@ -336,9 +289,8 @@ async function prepareOfflineCache() {
   await registerServiceWorker();
   await ensureServiceWorkerControl();
   const persistent = await requestPersistentStorage();
-  const catalog = await loadNelkoMaterialCatalog();
   await cacheAppShell();
-  await cacheStickerAssets(catalog, persistent);
+  await cacheStickerAssets(persistent);
 }
 
 export function startOfflineCache(options?: { retry?: boolean }): Promise<void> {
