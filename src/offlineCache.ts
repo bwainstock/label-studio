@@ -4,6 +4,11 @@ import {
   type NelkoMaterial,
   type NelkoMaterialCatalog,
 } from "./nelkoMaterialCatalog";
+import {
+  STICKER_PACK_CATALOG,
+  stickerPackAssetSource,
+  type StickerPackAsset,
+} from "./stickerPackCatalog";
 
 const SHELL_CACHE = "label-studio-shell-v1";
 const MATERIAL_CACHE = "label-studio-materials-v1";
@@ -164,19 +169,36 @@ export function findMissingMaterials(
   );
 }
 
-async function ensureStorageCapacity(missingMaterials: NelkoMaterial[]) {
-  if (!navigator.storage?.estimate || missingMaterials.length === 0) return;
+function stickerPackRequestUrl(
+  asset: StickerPackAsset,
+  origin = window.location.origin,
+): string {
+  return new URL(stickerPackAssetSource(asset), origin).href;
+}
+
+export function findMissingStickerPackAssets(
+  assets: StickerPackAsset[],
+  cachedUrls: ReadonlySet<string>,
+  origin?: string,
+): StickerPackAsset[] {
+  return assets.filter(
+    (asset) => !cachedUrls.has(stickerPackRequestUrl(asset, origin)),
+  );
+}
+
+async function ensureStorageCapacity(missingAssets: Array<{ bytes: number }>) {
+  if (!navigator.storage?.estimate || missingAssets.length === 0) return;
 
   const estimate = await navigator.storage.estimate();
   if (estimate.quota === undefined || estimate.usage === undefined) return;
 
   const requiredBytes =
-    missingMaterials.reduce((sum, material) => sum + material.bytes, 0) +
+    missingAssets.reduce((sum, asset) => sum + asset.bytes, 0) +
     STORAGE_MARGIN_BYTES;
   const availableBytes = estimate.quota - estimate.usage;
   if (availableBytes < requiredBytes) {
     throw new Error(
-      `Offline materials need about ${Math.ceil(requiredBytes / 1024 / 1024)} MiB, ` +
+      `Offline stickers need about ${Math.ceil(requiredBytes / 1024 / 1024)} MiB, ` +
         `but this browser reports only ${Math.floor(availableBytes / 1024 / 1024)} MiB free.`,
     );
   }
@@ -203,7 +225,7 @@ async function fetchForCache(url: string): Promise<Response> {
   throw lastError;
 }
 
-async function cacheMaterials(
+async function cacheStickerAssets(
   catalog: NelkoMaterialCatalog,
   persistent: boolean,
 ) {
@@ -218,31 +240,42 @@ async function cacheMaterials(
   const cachedRequests = await cache.keys();
   const cachedUrls = new Set(cachedRequests.map((request) => request.url));
   const missingMaterials = findMissingMaterials(catalog, cachedUrls);
-  await ensureStorageCapacity(missingMaterials);
+  const missingStickerPackAssets = findMissingStickerPackAssets(
+    STICKER_PACK_CATALOG.assets,
+    cachedUrls,
+  );
+  const missingAssets = [
+    ...missingMaterials.map((material) => ({
+      bytes: material.bytes,
+      url: materialRequestUrl(material),
+    })),
+    ...missingStickerPackAssets.map((asset) => ({
+      bytes: asset.bytes,
+      url: stickerPackRequestUrl(asset),
+    })),
+  ];
+  await ensureStorageCapacity(missingAssets);
 
-  let completed = catalog.count - missingMaterials.length;
+  const total = catalog.count + STICKER_PACK_CATALOG.assets.length;
+  let completed = total - missingAssets.length;
   let nextIndex = 0;
   let lastReported = completed;
-  emit({ phase: "downloading", completed, total: catalog.count, persistent });
+  emit({ phase: "downloading", completed, total, persistent });
 
   async function worker() {
-    while (nextIndex < missingMaterials.length) {
+    while (nextIndex < missingAssets.length) {
       const index = nextIndex;
       nextIndex += 1;
-      const material = missingMaterials[index];
-      const url = materialRequestUrl(material);
+      const { url } = missingAssets[index];
       await cache.put(url, await fetchForCache(url));
       completed += 1;
 
-      if (
-        completed === catalog.count ||
-        completed - lastReported >= 10
-      ) {
+      if (completed === total || completed - lastReported >= 10) {
         lastReported = completed;
         emit({
           phase: "downloading",
           completed,
-          total: catalog.count,
+          total,
           persistent,
         });
       }
@@ -251,18 +284,24 @@ async function cacheMaterials(
 
   await Promise.all(
     Array.from(
-      { length: Math.min(DOWNLOAD_CONCURRENCY, missingMaterials.length) },
+      { length: Math.min(DOWNLOAD_CONCURRENCY, missingAssets.length) },
       () => worker(),
     ),
   );
 
   const desiredUrls = new Set(
-    catalog.materials.map((material) => materialRequestUrl(material)),
+    [
+      ...catalog.materials.map((material) => materialRequestUrl(material)),
+      ...STICKER_PACK_CATALOG.assets.map((asset) =>
+        stickerPackRequestUrl(asset),
+      ),
+    ],
   );
   for (const request of await cache.keys()) {
     const url = new URL(request.url);
     if (
-      url.pathname.startsWith("/nelko-materials/") &&
+      (url.pathname.startsWith("/nelko-materials/") ||
+        url.pathname.startsWith("/sticker-packs/")) &&
       url.pathname !== "/nelko-materials/catalog.json" &&
       !desiredUrls.has(request.url)
     ) {
@@ -272,8 +311,8 @@ async function cacheMaterials(
 
   emit({
     phase: "ready",
-    completed: catalog.count,
-    total: catalog.count,
+    completed: total,
+    total,
     persistent,
   });
 }
@@ -299,7 +338,7 @@ async function prepareOfflineCache() {
   const persistent = await requestPersistentStorage();
   const catalog = await loadNelkoMaterialCatalog();
   await cacheAppShell();
-  await cacheMaterials(catalog, persistent);
+  await cacheStickerAssets(catalog, persistent);
 }
 
 export function startOfflineCache(options?: { retry?: boolean }): Promise<void> {

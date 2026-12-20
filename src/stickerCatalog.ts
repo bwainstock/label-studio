@@ -2,8 +2,19 @@ import {
   getNelkoMaterial,
   nelkoMaterialSource,
 } from "./nelkoMaterialCatalog";
+import {
+  getStickerPackAsset,
+  stickerPackAssetSource,
+} from "./stickerPackCatalog";
 
-export type StickerCategory = "packaging" | "shapes" | "contact" | "decorative";
+export const STICKER_CATEGORIES = [
+  { id: "packaging", name: "Packaging" },
+  { id: "shapes", name: "Shapes" },
+  { id: "contact", name: "Contact" },
+  { id: "decorative", name: "Decorative" },
+] as const;
+
+export type StickerCategory = (typeof STICKER_CATEGORIES)[number]["id"];
 
 export interface StickerDefinition {
   id: string;
@@ -141,6 +152,17 @@ export function getSticker(id: string): StickerInfo | undefined {
       )}`,
       naturalWidth: 100,
       naturalHeight: 100,
+    };
+  }
+
+  const packAsset = getStickerPackAsset(id);
+  if (packAsset) {
+    return {
+      id,
+      name: packAsset.name,
+      imageSource: stickerPackAssetSource(packAsset),
+      naturalWidth: packAsset.width,
+      naturalHeight: packAsset.height,
     };
   }
 

@@ -556,6 +556,10 @@ input[type="checkbox"] {
   min-height: 4.5rem;
 }
 
+.sticker-pack-grid button {
+  min-height: 5.2rem;
+}
+
 .sticker-grid small {
   width: 100%;
   margin-top: 0.25rem;
@@ -563,6 +567,17 @@ input[type="checkbox"] {
   font-size: 0.58rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sticker-attribution {
+  margin: 0.65rem 0 0;
+  color: #64705e;
+  font-size: 0.65rem;
+  line-height: 1.4;
+}
+
+.sticker-attribution a {
+  color: inherit;
 }
 
 .catalog-status {
