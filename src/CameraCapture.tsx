@@ -13,6 +13,15 @@ interface CameraCaptureProps {
 
 type CameraFacingMode = "user" | "environment";
 
+export function cameraPreviewAspectRatio(
+  videoWidth: number,
+  videoHeight: number,
+): string {
+  return videoWidth > 0 && videoHeight > 0
+    ? `${videoWidth} / ${videoHeight}`
+    : "4 / 3";
+}
+
 export function createCameraConstraints(
   facingMode: CameraFacingMode = "user",
 ): MediaStreamConstraints {
@@ -49,6 +58,9 @@ export default function CameraCaptureModal({
   const streamRef = useRef<MediaStream | null>(null);
   const activeRef = useRef(true);
   const [facingMode, setFacingMode] = useState<CameraFacingMode>("user");
+  const [previewAspectRatio, setPreviewAspectRatio] = useState(() =>
+    cameraPreviewAspectRatio(0, 0),
+  );
   const [isReady, setIsReady] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,13 +199,24 @@ export default function CameraCaptureModal({
             Close
           </button>
         </div>
-        <div className="camera-preview">
+        <div
+          className="camera-preview"
+          style={{ aspectRatio: previewAspectRatio }}
+        >
           <video
             ref={videoRef}
             autoPlay
             muted
             playsInline
-            onLoadedMetadata={() => setIsReady(true)}
+            onLoadedMetadata={(event) => {
+              setPreviewAspectRatio(
+                cameraPreviewAspectRatio(
+                  event.currentTarget.videoWidth,
+                  event.currentTarget.videoHeight,
+                ),
+              );
+              setIsReady(true);
+            }}
           />
           {!isReady && !error ? (
             <span className="camera-status" aria-live="polite">
