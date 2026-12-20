@@ -860,10 +860,10 @@ function App() {
             className="button topbar-print-button"
             onClick={(event) => openPrintWorkflow(event.currentTarget)}
           >
-            <span>Print</span>
+            <span>{connection ? "Print" : "Preview"}</span>
             <span className="topbar-print-status">
               <span className={`status-dot ${connection ? "connected" : ""}`} />
-              {connection ? connection.device.name ?? "PL70e-BT" : "Printer setup"}
+              {connection ? connection.device.name ?? "PL70e-BT" : "No printer needed"}
             </span>
           </button>
         </div>
@@ -1116,7 +1116,8 @@ function App() {
               </button>
               {printWorkflowState.action !== "print" ? (
                 <p id="print-disabled-help" className="print-disabled-help">
-                  Complete the action above to enable printing.
+                  The preview works without a printer. Complete the action above only to enable
+                  printing.
                 </p>
               ) : null}
               <p className="privacy-note">
@@ -1944,7 +1945,7 @@ function App() {
             <path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
             <path d="M7 14h10v6H7z" />
           </svg>
-          <span>Print</span>
+          <span>{connection ? "Print" : "Preview"}</span>
         </button>
       </nav>
       </main>
