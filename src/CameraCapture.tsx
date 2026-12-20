@@ -13,6 +13,25 @@ interface CameraCaptureProps {
 
 type CameraFacingMode = "user" | "environment";
 
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M6 6 18 18M18 6 6 18" />
+    </svg>
+  );
+}
+
+function SwitchCameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20 7v5h-5" />
+      <path d="M4 17v-5h5" />
+      <path d="M18.5 10A7 7 0 0 0 6.1 7.1L4 9" />
+      <path d="M5.5 14A7 7 0 0 0 17.9 16.9L20 15" />
+    </svg>
+  );
+}
+
 export function cameraPreviewAspectRatio(
   videoWidth: number,
   videoHeight: number,
@@ -188,17 +207,25 @@ export default function CameraCaptureModal({
         className="camera-modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="camera-capture-title"
+        aria-label="Take a photo"
       >
-        <div className="modal-heading">
+        <div className="modal-heading camera-desktop-heading">
           <div>
             <p className="section-label">Browser camera</p>
-            <h2 id="camera-capture-title">Take a photo</h2>
+            <h2>Take a photo</h2>
           </div>
           <button className="button quiet" onClick={closeCamera}>
             Close
           </button>
         </div>
+        <button
+          type="button"
+          className="camera-icon-control camera-close-control"
+          aria-label="Close camera"
+          onClick={closeCamera}
+        >
+          <CloseIcon />
+        </button>
         <div
           className="camera-preview"
           style={{ aspectRatio: previewAspectRatio }}
@@ -232,7 +259,7 @@ export default function CameraCaptureModal({
         <p className="camera-help">
           The photo stays in this browser and is added directly to the label.
         </p>
-        <div className="modal-actions camera-actions">
+        <div className="modal-actions camera-actions camera-desktop-actions">
           <button className="button quiet" onClick={closeCamera}>
             Cancel
           </button>
@@ -249,6 +276,30 @@ export default function CameraCaptureModal({
             disabled={!isReady || isCapturing || Boolean(error)}
           >
             {isCapturing ? "Capturing..." : "Use photo"}
+          </button>
+        </div>
+        <div
+          className="camera-mobile-actions"
+          role="group"
+          aria-label="Camera controls"
+        >
+          <button
+            type="button"
+            className="camera-shutter-control"
+            aria-label={isCapturing ? "Capturing photo" : "Take photo"}
+            onClick={capturePhoto}
+            disabled={!isReady || isCapturing || Boolean(error)}
+          >
+            <span className="camera-shutter-inner" />
+          </button>
+          <button
+            type="button"
+            className="camera-icon-control camera-switch-control"
+            aria-label="Switch camera"
+            onClick={switchCamera}
+            disabled={isCapturing || (!isReady && !error)}
+          >
+            <SwitchCameraIcon />
           </button>
         </div>
       </section>

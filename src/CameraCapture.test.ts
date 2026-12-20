@@ -1,5 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import {
+import CameraCaptureModal, {
   cameraErrorMessage,
   cameraPreviewAspectRatio,
   createCameraConstraints,
@@ -20,6 +22,20 @@ describe("camera preview", () => {
   it("uses the live stream dimensions so portrait photos are fully visible", () => {
     expect(cameraPreviewAspectRatio(1080, 1920)).toBe("1080 / 1920");
     expect(cameraPreviewAspectRatio(0, 0)).toBe("4 / 3");
+  });
+
+  it("provides accessible icon controls for the mobile camera", () => {
+    const markup = renderToStaticMarkup(
+      createElement(CameraCaptureModal, {
+        onCapture: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+
+    expect(markup).toContain('class="camera-shutter-control"');
+    expect(markup).toContain('aria-label="Close camera"');
+    expect(markup).toContain('aria-label="Switch camera"');
+    expect(markup).toContain('aria-label="Take photo"');
   });
 });
 
