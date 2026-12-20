@@ -5,21 +5,42 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { Image as KonvaImage, Layer, Rect, Stage, Text, Transformer } from "react-konva";
+import {
+  Circle,
+  Group,
+  Image as KonvaImage,
+  Layer,
+  Line,
+  Rect,
+  Stage,
+  Text,
+  Transformer,
+} from "react-konva";
 import useImage from "use-image";
 import {
   BaseLayer,
   EditorDocument,
   EditorLayer,
+  GraffitiLayer,
   PhotoLayer,
   QrLayer,
   StickerLayer,
   TextLayer,
   updateLayer,
 } from "./editorModel";
+import {
+  beginGraffitiGesture,
+  extendGraffitiGesture,
+  sprayDotsForGesture,
+  type GraffitiBrush,
+  type GraffitiGesture,
+  type GraffitiPoint,
+  type SprayGesture,
+} from "./graffiti";
 import { shouldRotateForPrint } from "./labelPresets";
 import { stickerImageSource } from "./stickerCatalog";
 
@@ -38,6 +59,12 @@ interface LabelCanvasProps {
   onDocumentChange: (document: EditorDocument) => void;
   selection: string | null;
   onSelectionChange: (selection: string | null) => void;
+  graffitiBrush: GraffitiBrush | null;
+  graffitiLayerId: string | null;
+  onGraffitiGesture: (
+    layerId: string,
+    gesture: GraffitiGesture,
+  ) => void;
 }
 
 interface LayerNodeProps<T extends EditorLayer> {
@@ -46,6 +73,7 @@ interface LayerNodeProps<T extends EditorLayer> {
   onSelect: () => void;
   onChange: (patch: Partial<T>) => void;
   onDragMove: (node: Konva.Node) => void;
+  interactive: boolean;
 }
 
 function transformPatch(node: Konva.Node): Partial<BaseLayer> {
@@ -64,6 +92,7 @@ function PhotoNode({
   onSelect,
   onChange,
   onDragMove,
+  interactive,
 }: LayerNodeProps<PhotoLayer>) {
   const [image] = useImage(layer.src, "anonymous");
   if (!image) return null;
@@ -78,7 +107,8 @@ function PhotoNode({
       rotation={layer.rotation}
       scaleX={layer.scaleX}
       scaleY={layer.scaleY}
-      draggable={!layer.locked}
+      draggable={interactive && !layer.locked}
+      listening={interactive}
       onClick={onSelect}
       onTap={onSelect}
       onDragMove={(event) => onDragMove(event.target)}
@@ -94,6 +124,7 @@ function TextNode({
   onSelect,
   onChange,
   onDragMove,
+  interactive,
 }: LayerNodeProps<TextLayer>) {
   return (
     <Text
@@ -107,7 +138,8 @@ function TextNode({
       rotation={layer.rotation}
       scaleX={layer.scaleX}
       scaleY={layer.scaleY}
-      draggable={!layer.locked}
+      draggable={interactive && !layer.locked}
+      listening={interactive}
       onClick={onSelect}
       onTap={onSelect}
       onDragMove={(event) => onDragMove(event.target)}
@@ -123,6 +155,7 @@ function QrNode({
   onSelect,
   onChange,
   onDragMove,
+  interactive,
 }: LayerNodeProps<QrLayer>) {
   const [src, setSrc] = useState("");
   useEffect(() => {
@@ -152,7 +185,8 @@ function QrNode({
       rotation={layer.rotation}
       scaleX={layer.scaleX}
       scaleY={layer.scaleY}
-      draggable={!layer.locked}
+      draggable={interactive && !layer.locked}
+      listening={interactive}
       onClick={onSelect}
       onTap={onSelect}
       onDragMove={(event) => onDragMove(event.target)}
@@ -168,6 +202,7 @@ function StickerNode({
   onSelect,
   onChange,
   onDragMove,
+  interactive,
 }: LayerNodeProps<StickerLayer>) {
   const [image] = useImage(stickerImageSource(layer.stickerId), "anonymous");
   if (!image) return null;
@@ -182,7 +217,8 @@ function StickerNode({
       rotation={layer.rotation}
       scaleX={layer.scaleX}
       scaleY={layer.scaleY}
-      draggable={!layer.locked}
+      draggable={interactive && !layer.locked}
+      listening={interactive}
       onClick={onSelect}
       onTap={onSelect}
       onDragMove={(event) => onDragMove(event.target)}
@@ -190,6 +226,108 @@ function StickerNode({
       onTransformEnd={(event) => onChange(transformPatch(event.target))}
     />
   );
+}
+
+function SprayGestureNode({
+  gesture,
+  interactive,
+}: {
+  gesture: SprayGesture;
+  interactive: boolean;
+}) {
+  const dots = useMemo(() => sprayDotsForGesture(gesture), [gesture]);
+  return (
+    <>
+      {dots.map((dot, index) => (
+        <Circle
+          key={`${gesture.id}-${index}`}
+          x={dot.x}
+          y={dot.y}
+          radius={dot.radius}
+          fill="#111111"
+          listening={interactive}
+        />
+      ))}
+    </>
+  );
+}
+
+function GraffitiGestureNode({
+  gesture,
+  interactive,
+}: {
+  gesture: GraffitiGesture;
+  interactive: boolean;
+}) {
+  if (gesture.tool === "spray") {
+    return <SprayGestureNode gesture={gesture} interactive={interactive} />;
+  }
+  if (gesture.points.length === 1) {
+    return (
+      <Circle
+        x={gesture.points[0].x}
+        y={gesture.points[0].y}
+        radius={gesture.width / 2}
+        fill="#111111"
+        listening={interactive}
+      />
+    );
+  }
+  return (
+    <Line
+      points={gesture.points.flatMap((point) => [point.x, point.y])}
+      stroke="#111111"
+      strokeWidth={gesture.width}
+      lineCap="round"
+      lineJoin="round"
+      tension={0.25}
+      listening={interactive}
+    />
+  );
+}
+
+function GraffitiNode({
+  layer,
+  registerNode,
+  onSelect,
+  onChange,
+  onDragMove,
+  interactive,
+  draftGesture,
+}: LayerNodeProps<GraffitiLayer> & { draftGesture?: GraffitiGesture }) {
+  return (
+    <Group
+      ref={(node) => registerNode(layer.id, node)}
+      x={layer.x}
+      y={layer.y}
+      rotation={layer.rotation}
+      scaleX={layer.scaleX}
+      scaleY={layer.scaleY}
+      draggable={interactive && !layer.locked}
+      listening={interactive}
+      onClick={onSelect}
+      onTap={onSelect}
+      onDragMove={(event) => onDragMove(event.target)}
+      onDragEnd={(event) => onChange(transformPatch(event.target))}
+      onTransformEnd={(event) => onChange(transformPatch(event.target))}
+    >
+      {layer.gestures.map((gesture) => (
+        <GraffitiGestureNode
+          key={gesture.id}
+          gesture={gesture}
+          interactive={interactive}
+        />
+      ))}
+      {draftGesture ? (
+        <GraffitiGestureNode gesture={draftGesture} interactive={false} />
+      ) : null}
+    </Group>
+  );
+}
+
+interface GraffitiDraft {
+  layerId: string;
+  gesture: GraffitiGesture;
 }
 
 const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function LabelCanvas(
@@ -200,6 +338,9 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
     onDocumentChange,
     selection,
     onSelectionChange,
+    graffitiBrush,
+    graffitiLayerId,
+    onGraffitiGesture,
   },
   ref,
 ) {
@@ -209,7 +350,9 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const nodeRefs = useRef<Record<string, Konva.Node>>({});
+  const graffitiDraftRef = useRef<GraffitiDraft | null>(null);
   const [displayScale, setDisplayScale] = useState(1);
+  const [graffitiDraft, setGraffitiDraft] = useState<GraffitiDraft | null>(null);
   const selectedLayer = document.layers.find((layer) => layer.id === selection) ?? null;
 
   useLayoutEffect(() => {
@@ -233,12 +376,12 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
     const transformer = transformerRef.current;
     if (!transformer) return;
     const node =
-      selection && selectedLayer && !selectedLayer.locked
+      !graffitiBrush && selection && selectedLayer && !selectedLayer.locked
         ? nodeRefs.current[selection]
         : undefined;
     transformer.nodes(node ? [node] : []);
     transformer.getLayer()?.batchDraw();
-  }, [document, selectedLayer, selection]);
+  }, [document, graffitiBrush, selectedLayer, selection]);
 
   useImperativeHandle(ref, () => ({
     exportPrintCanvas(mediaWidthMm: number, mediaHeightMm: number) {
@@ -303,6 +446,60 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
     if (Math.abs(verticalDelta) <= threshold) node.y(node.y() + verticalDelta);
   }
 
+  function localGraffitiPoint(
+    stage: Konva.Stage,
+    layerId: string,
+  ): GraffitiPoint | null {
+    const pointer = stage.getPointerPosition();
+    if (!pointer) return null;
+    const node = nodeRefs.current[layerId];
+    if (!node) return pointer;
+    return node.getAbsoluteTransform().copy().invert().point(pointer);
+  }
+
+  function setDraft(nextDraft: GraffitiDraft | null) {
+    graffitiDraftRef.current = nextDraft;
+    setGraffitiDraft(nextDraft);
+  }
+
+  function startGraffiti(event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) {
+    if (!graffitiBrush || !graffitiLayerId) return false;
+    event.evt.preventDefault();
+    const stage = event.target.getStage();
+    if (!stage) return true;
+    const point = localGraffitiPoint(stage, graffitiLayerId);
+    if (!point) return true;
+    setDraft({
+      layerId: graffitiLayerId,
+      gesture: beginGraffitiGesture(point, graffitiBrush),
+    });
+    onSelectionChange(graffitiLayerId);
+    return true;
+  }
+
+  function continueGraffiti(
+    event: Konva.KonvaEventObject<MouseEvent | TouchEvent>,
+  ) {
+    const current = graffitiDraftRef.current;
+    if (!current) return;
+    event.evt.preventDefault();
+    const stage = event.target.getStage();
+    if (!stage) return;
+    const point = localGraffitiPoint(stage, current.layerId);
+    if (!point) return;
+    const gesture = extendGraffitiGesture(current.gesture, point);
+    if (gesture !== current.gesture) {
+      setDraft({ ...current, gesture });
+    }
+  }
+
+  function finishGraffiti() {
+    const current = graffitiDraftRef.current;
+    if (!current) return;
+    setDraft(null);
+    onGraffitiGesture(current.layerId, current.gesture);
+  }
+
   function renderLayer(layer: EditorLayer) {
     if (layer.hidden) return null;
     const props = {
@@ -313,15 +510,30 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
       onChange: (patch: Partial<EditorLayer>) =>
         onDocumentChange(updateLayer(document, layer.id, patch)),
       onDragMove: snapNode,
+      interactive: !graffitiBrush,
     };
     if (layer.kind === "photo") return <PhotoNode {...props} layer={layer} />;
     if (layer.kind === "text") return <TextNode {...props} layer={layer} />;
     if (layer.kind === "qr") return <QrNode {...props} layer={layer} />;
-    return <StickerNode {...props} layer={layer} />;
+    if (layer.kind === "sticker") return <StickerNode {...props} layer={layer} />;
+    return (
+      <GraffitiNode
+        {...props}
+        layer={layer}
+        draftGesture={
+          graffitiDraft?.layerId === layer.id
+            ? graffitiDraft.gesture
+            : undefined
+        }
+      />
+    );
   }
 
   return (
-    <div ref={hostRef} className="responsive-canvas-host">
+    <div
+      ref={hostRef}
+      className={`responsive-canvas-host ${graffitiBrush ? "graffiti-active" : ""}`}
+    >
       <div
         className="label-shadow responsive-canvas-frame"
         style={{ width: width * displayScale, height: height * displayScale }}
@@ -335,6 +547,7 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
             width={width}
             height={height}
             onMouseDown={(event) => {
+              if (startGraffiti(event)) return;
               if (
                 event.target === event.target.getStage() ||
                 event.target.name() === "label-background"
@@ -343,6 +556,7 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
               }
             }}
             onTouchStart={(event) => {
+              if (startGraffiti(event)) return;
               if (
                 event.target === event.target.getStage() ||
                 event.target.name() === "label-background"
@@ -350,6 +564,11 @@ const LabelCanvas = forwardRef<LabelCanvasHandle, LabelCanvasProps>(function Lab
                 onSelectionChange(null);
               }
             }}
+            onMouseMove={continueGraffiti}
+            onTouchMove={continueGraffiti}
+            onMouseUp={finishGraffiti}
+            onTouchEnd={finishGraffiti}
+            onMouseLeave={finishGraffiti}
           >
             <Layer clipX={0} clipY={0} clipWidth={width} clipHeight={height}>
               <Rect

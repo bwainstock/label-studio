@@ -74,7 +74,7 @@ After deployment:
 3. Open the public site in a supported browser.
 4. Exercise the behavior changed by the deployment.
 5. Wait for **Ready offline**, disable connectivity, reload, and confirm the
-   editor and material picker still work.
+   editor, graffiti tools, and sticker picker still work.
 6. Perform a physical print when printing invariants changed.
 
 For a branch Preview, confirm Cloudflare returned both the stable Preview URL

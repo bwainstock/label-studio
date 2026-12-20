@@ -1,5 +1,5 @@
 const SHELL_CACHE = "label-studio-shell-v1";
-const MATERIAL_CACHE = "label-studio-materials-v1";
+const STICKER_CACHE = "label-studio-stickers-v1";
 const RUNTIME_CACHE = "label-studio-runtime-v1";
 
 self.addEventListener("install", (event) => {
@@ -16,7 +16,7 @@ self.addEventListener("activate", (event) => {
             .filter(
               (name) =>
                 name.startsWith("label-studio-") &&
-                ![SHELL_CACHE, MATERIAL_CACHE, RUNTIME_CACHE].includes(name),
+                ![SHELL_CACHE, STICKER_CACHE, RUNTIME_CACHE].includes(name),
             )
             .map((name) => caches.delete(name)),
         ),
@@ -74,18 +74,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname === "/nelko-materials/catalog.json") {
-    event.respondWith(networkFirst(request, MATERIAL_CACHE));
-    return;
-  }
-
-  if (url.pathname.startsWith("/nelko-materials/")) {
-    event.respondWith(cacheFirst(request, MATERIAL_CACHE));
-    return;
-  }
-
   if (url.pathname.startsWith("/sticker-packs/")) {
-    event.respondWith(cacheFirst(request, MATERIAL_CACHE));
+    event.respondWith(cacheFirst(request, STICKER_CACHE));
     return;
   }
 

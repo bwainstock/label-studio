@@ -13,6 +13,9 @@ import LabelCanvas, {
 } from "./LabelCanvas";
 import { needsBluefy } from "./browserSupport";
 import {
+  appendGraffitiGesture,
+  clearGraffitiLayer,
+  createGraffitiLayer,
   createPhotoLayer,
   createQrLayer,
   createStickerLayer,
@@ -27,18 +30,16 @@ import {
   updateLayer,
 } from "./editorModel";
 import {
+  type GraffitiBrush,
+  type GraffitiGesture,
+  type SprayPattern,
+} from "./graffiti";
+import {
   getDesignDimensions,
   LABEL_PRESETS,
   Orientation,
 } from "./labelPresets";
-import {
-  loadNelkoMaterialCatalog,
-  nelkoMaterialSource,
-  nelkoStickerId,
-  type NelkoMaterial,
-  type NelkoMaterialCatalog,
-  type NelkoMaterialCategory,
-} from "./nelkoMaterialCatalog";
+import { layerShortcutFor } from "./layerShortcuts";
 import {
   startOfflineCache,
   subscribeOfflineCache,
@@ -51,12 +52,7 @@ import {
   printCanvas,
   PrinterConnection,
 } from "./printer";
-import {
-  getSticker,
-  STICKER_CATEGORIES,
-  STICKERS,
-  StickerCategory,
-} from "./stickerCatalog";
+import { getSticker } from "./stickerCatalog";
 import {
   STICKER_PACK_CATALOG,
   stickerPackAssetSource,
@@ -65,16 +61,16 @@ import {
 import { useHistoryState } from "./useHistoryState";
 
 type Notice = { kind: "success" | "error" | "info"; message: string } | null;
-type StickerLibrary = "original" | "nelko" | `pack:${string}`;
 
 const BLUEFY_APP_STORE_URL =
   "https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055";
 const STICKERS_PER_PAGE = 24;
-const STICKER_PACK_LIBRARY_PREFIX = "pack:";
-
-function originalStickerCount(category: StickerCategory): number {
-  return STICKERS.filter((sticker) => sticker.category === category).length;
-}
+const PRINT_ANIMATION_FRAMES = [
+  "PRINTING [|]   ",
+  "PRINTING [/] . ",
+  "PRINTING [-] ..",
+  "PRINTING [\\]...",
+];
 
 function stickerPackAssetCount(packId: string, categoryId?: string): number {
   return STICKER_PACK_CATALOG.assets.filter(
@@ -161,18 +157,13 @@ function App() {
   const [selection, setSelection] = useState<string | null>(null);
   const [newText, setNewText] = useState("");
   const [qrValue, setQrValue] = useState("https://printer.b4rry.net");
-  const [stickerCategory, setStickerCategory] =
-    useState<StickerCategory>("packaging");
-  const [stickerLibrary, setStickerLibrary] =
-    useState<StickerLibrary>("original");
+  const [stickerPackId, setStickerPackId] = useState("open-stickers");
   const [stickerPackCategoryId, setStickerPackCategoryId] = useState("");
   const [stickerPackPage, setStickerPackPage] = useState(0);
-  const [nelkoCatalog, setNelkoCatalog] =
-    useState<NelkoMaterialCatalog | null>(null);
-  const [nelkoCatalogError, setNelkoCatalogError] = useState<string | null>(null);
-  const [nelkoGroupId, setNelkoGroupId] = useState("");
-  const [nelkoCategoryId, setNelkoCategoryId] = useState("");
-  const [nelkoPage, setNelkoPage] = useState(0);
+  const [graffitiEnabled, setGraffitiEnabled] = useState(false);
+  const [graffitiTool, setGraffitiTool] = useState<"pen" | "spray">("pen");
+  const [graffitiWidth, setGraffitiWidth] = useState(8);
+  const [sprayPattern, setSprayPattern] = useState<SprayPattern>("mist");
   const [offlineCache, setOfflineCache] = useState<OfflineCacheState>({
     phase: "preparing",
     completed: 0,
@@ -183,7 +174,7 @@ function App() {
   const [notice, setNotice] = useState<Notice>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
-  const [printProgress, setPrintProgress] = useState(0);
+  const [printAnimationFrame, setPrintAnimationFrame] = useState(0);
   const [copies, setCopies] = useState(1);
   const [density, setDensity] = useState(8);
   const [threshold, setThreshold] = useState(150);
@@ -209,23 +200,19 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (stickerLibrary !== "nelko" || nelkoCatalog || nelkoCatalogError) return;
-
-    let active = true;
-    loadNelkoMaterialCatalog()
-      .then((catalog) => {
-        if (active) setNelkoCatalog(catalog);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setNelkoCatalogError(
-          error instanceof Error ? error.message : "Could not load Nelko materials.",
-        );
-      });
-    return () => {
-      active = false;
-    };
-  }, [stickerLibrary, nelkoCatalog, nelkoCatalogError]);
+    if (!isPrinting) {
+      setPrintAnimationFrame(0);
+      return;
+    }
+    const timer = window.setInterval(
+      () =>
+        setPrintAnimationFrame(
+          (current) => (current + 1) % PRINT_ANIMATION_FRAMES.length,
+        ),
+      140,
+    );
+    return () => window.clearInterval(timer);
+  }, [isPrinting]);
 
   const preset = LABEL_PRESETS.find((candidate) => candidate.id === presetId)!;
   const mediaDimensions = useMemo(
@@ -243,16 +230,20 @@ function App() {
   const photoLayer =
     document.layers.find((layer): layer is PhotoLayer => layer.kind === "photo") ??
     null;
-  const selectedStickerPackId = stickerLibrary.startsWith(
-    STICKER_PACK_LIBRARY_PREFIX,
-  )
-    ? stickerLibrary.slice(STICKER_PACK_LIBRARY_PREFIX.length)
+  const graffitiLayer =
+    document.layers.find((layer) => layer.kind === "graffiti") ?? null;
+  const graffitiBrush: GraffitiBrush | null = graffitiEnabled
+    ? graffitiTool === "pen"
+      ? { tool: "pen", width: graffitiWidth }
+      : {
+          tool: "spray",
+          width: graffitiWidth,
+          pattern: sprayPattern,
+        }
     : null;
-  const selectedStickerPack = selectedStickerPackId
-    ? STICKER_PACK_CATALOG.packs.find(
-        (pack) => pack.id === selectedStickerPackId,
-      )
-    : undefined;
+  const selectedStickerPack =
+    STICKER_PACK_CATALOG.packs.find((pack) => pack.id === stickerPackId) ??
+    STICKER_PACK_CATALOG.packs[0];
   const activeStickerPackCategory =
     selectedStickerPack?.categories.find(
       (category) => category.id === stickerPackCategoryId,
@@ -276,52 +267,67 @@ function App() {
     safeStickerPackPage * STICKERS_PER_PAGE,
     (safeStickerPackPage + 1) * STICKERS_PER_PAGE,
   );
-  const nelkoMaterialsById = useMemo(
-    () =>
-      new Map(
-        (nelkoCatalog?.materials ?? []).map((material) => [material.id, material]),
-      ),
-    [nelkoCatalog],
-  );
-  const nelkoCategoryGroups = useMemo(() => {
-    const groups = new Map<
-      number,
-      { id: number; name: string; categories: NelkoMaterialCategory[] }
-    >();
-    for (const category of nelkoCatalog?.categories ?? []) {
-      const group = groups.get(category.groupId) ?? {
-        id: category.groupId,
-        name: category.groupName,
-        categories: [],
-      };
-      group.categories.push(category);
-      groups.set(category.groupId, group);
+
+  useEffect(() => {
+    if (graffitiEnabled && (!graffitiLayer || graffitiLayer.locked)) {
+      setGraffitiEnabled(false);
     }
-    return [...groups.values()];
-  }, [nelkoCatalog]);
-  const activeNelkoGroup =
-    nelkoCategoryGroups.find(
-      (group) => String(group.id) === nelkoGroupId,
-    ) ?? nelkoCategoryGroups[0];
-  const activeNelkoCategory =
-    activeNelkoGroup?.categories.find(
-      (category) => String(category.id) === nelkoCategoryId,
-    ) ?? activeNelkoGroup?.categories[0];
-  const selectedNelkoMaterials = useMemo(() => {
-    if (!activeNelkoCategory) return [];
-    return activeNelkoCategory.materialIds
-      .map((id) => nelkoMaterialsById.get(id))
-      .filter((material): material is NelkoMaterial => Boolean(material));
-  }, [activeNelkoCategory, nelkoMaterialsById]);
-  const nelkoPageCount = Math.max(
-    1,
-    Math.ceil(selectedNelkoMaterials.length / STICKERS_PER_PAGE),
-  );
-  const safeNelkoPage = Math.min(nelkoPage, nelkoPageCount - 1);
-  const visibleNelkoMaterials = selectedNelkoMaterials.slice(
-    safeNelkoPage * STICKERS_PER_PAGE,
-    (safeNelkoPage + 1) * STICKERS_PER_PAGE,
-  );
+  }, [graffitiEnabled, graffitiLayer]);
+
+  useEffect(() => {
+    if (!selection || thermalPreviewUrl || showBluefyPrompt) return;
+    const selectedId = selection;
+
+    function handleLayerShortcut(event: KeyboardEvent) {
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.matches("input, textarea, select"))
+      ) {
+        return;
+      }
+      const shortcut = layerShortcutFor(event);
+      if (!shortcut) return;
+      event.preventDefault();
+
+      if (shortcut === "duplicate") {
+        setDocument((current) => {
+          const result = duplicateLayer(current, selectedId);
+          setSelection(result.duplicatedId);
+          return result.document;
+        });
+      } else if (shortcut === "forward" || shortcut === "backward") {
+        setDocument((current) => moveLayer(current, selectedId, shortcut));
+      } else if (shortcut === "center-horizontal") {
+        canvasRef.current?.centerSelection("horizontal");
+      } else if (shortcut === "center-vertical") {
+        canvasRef.current?.centerSelection("vertical");
+      } else if (shortcut === "toggle-lock") {
+        setDocument((current) => {
+          const layer = current.layers.find(
+            (candidate) => candidate.id === selectedId,
+          );
+          return layer
+            ? updateLayer(current, selectedId, { locked: !layer.locked })
+            : current;
+        });
+      } else {
+        if (selectedLayer?.kind === "graffiti") setGraffitiEnabled(false);
+        setDocument((current) => removeLayer(current, selectedId));
+        setSelection(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleLayerShortcut);
+    return () => window.removeEventListener("keydown", handleLayerShortcut);
+  }, [
+    selection,
+    selectedLayer,
+    setDocument,
+    showBluefyPrompt,
+    thermalPreviewUrl,
+  ]);
 
   function placePhoto(
     source: Pick<PhotoLayer, "naturalWidth" | "naturalHeight">,
@@ -414,6 +420,46 @@ function App() {
     setSelection(layer.id);
   }
 
+  function startGraffiti() {
+    if (graffitiLayer) {
+      if (graffitiLayer.locked) {
+        setNotice({
+          kind: "error",
+          message: "Unlock the graffiti layer before drawing.",
+        });
+        return;
+      }
+      if (graffitiLayer.hidden) {
+        setDocument((current) =>
+          updateLayer(current, graffitiLayer.id, { hidden: false }),
+        );
+      }
+      setSelection(graffitiLayer.id);
+    } else {
+      const layer = createGraffitiLayer();
+      setDocument((current) => ({ layers: [...current.layers, layer] }));
+      setSelection(layer.id);
+    }
+    setGraffitiEnabled(true);
+  }
+
+  function finishGraffiti() {
+    setGraffitiEnabled(false);
+  }
+
+  function addGraffitiGesture(layerId: string, gesture: GraffitiGesture) {
+    setDocument((current) =>
+      appendGraffitiGesture(current, layerId, gesture),
+    );
+    setSelection(layerId);
+  }
+
+  function clearGraffiti() {
+    if (!graffitiLayer) return;
+    setDocument((current) => clearGraffitiLayer(current, graffitiLayer.id));
+    setSelection(graffitiLayer.id);
+  }
+
   function updateSelectedLayer(patch: Partial<EditorLayer>) {
     if (!selection) return;
     setDocument((current) => updateLayer(current, selection, patch));
@@ -421,6 +467,7 @@ function App() {
 
   function deleteSelection() {
     if (!selection) return;
+    if (selectedLayer?.kind === "graffiti") setGraffitiEnabled(false);
     setDocument((current) => removeLayer(current, selection));
     setSelection(null);
   }
@@ -498,7 +545,6 @@ function App() {
       return;
     }
     setIsPrinting(true);
-    setPrintProgress(0);
     setNotice({ kind: "info", message: "Preparing thermal bitmap..." });
     try {
       await printCanvas(
@@ -512,7 +558,7 @@ function App() {
           dither,
           invert,
         },
-        (sent, total) => setPrintProgress(Math.round((sent / total) * 100)),
+        () => {},
       );
       setNotice({ kind: "success", message: "Label sent to the printer." });
     } catch (error) {
@@ -676,10 +722,21 @@ function App() {
           </PanelSection>
 
           <PanelSection title="Photo">
-            <label className="upload-button">
-              Upload photo
-              <input type="file" accept="image/*" onChange={handlePhotoUpload} />
-            </label>
+            <div className="photo-source-grid">
+              <label className="upload-button">
+                Upload photo
+                <input type="file" accept="image/*" onChange={handlePhotoUpload} />
+              </label>
+              <label className="upload-button">
+                Take photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                />
+              </label>
+            </div>
             <div className="button-row">
               <button className="button quiet" onClick={() => reframePhoto("fill")} disabled={!photoLayer}>
                 Fill / crop
@@ -755,65 +812,99 @@ function App() {
             ) : null}
           </PanelSection>
 
+          <PanelSection
+            title="Graffiti"
+            meta={
+              graffitiEnabled
+                ? "Drawing"
+                : graffitiLayer
+                  ? `${graffitiLayer.gestures.length} marks`
+                  : undefined
+            }
+          >
+            <button
+              className={`button full-button ${graffitiEnabled ? "secondary" : "primary"}`}
+              onClick={graffitiEnabled ? finishGraffiti : startGraffiti}
+            >
+              {graffitiEnabled ? "Done drawing" : "Start graffiti"}
+            </button>
+            <div className="segmented graffiti-tools">
+              <button
+                className={graffitiTool === "pen" ? "active" : ""}
+                aria-pressed={graffitiTool === "pen"}
+                onClick={() => setGraffitiTool("pen")}
+              >
+                Pen
+              </button>
+              <button
+                className={graffitiTool === "spray" ? "active" : ""}
+                aria-pressed={graffitiTool === "spray"}
+                onClick={() => setGraffitiTool("spray")}
+              >
+                Spray
+              </button>
+            </div>
+            <label>
+              Line width
+              <div className="range-value">
+                <input
+                  type="range"
+                  min="2"
+                  max="24"
+                  value={graffitiWidth}
+                  onChange={(event) =>
+                    setGraffitiWidth(Number(event.target.value))
+                  }
+                />
+                <span>{graffitiWidth}</span>
+              </div>
+            </label>
+            {graffitiTool === "spray" ? (
+              <label>
+                Spray pattern
+                <select
+                  value={sprayPattern}
+                  onChange={(event) =>
+                    setSprayPattern(event.target.value as SprayPattern)
+                  }
+                >
+                  <option value="mist">Fine mist</option>
+                  <option value="dense">Dense spray</option>
+                  <option value="splatter">Wide splatter</option>
+                </select>
+              </label>
+            ) : null}
+            <p className="graffiti-help">
+              Draw directly on the label. Each completed gesture is one undo step.
+            </p>
+            <button
+              className="button danger quiet full-button"
+              onClick={clearGraffiti}
+              disabled={!graffitiLayer?.gestures.length || graffitiLayer.locked}
+            >
+              Clear graffiti
+            </button>
+          </PanelSection>
+
           <PanelSection title="Stickers">
             <label>
               Library
               <select
-                value={stickerLibrary}
+                value={selectedStickerPack?.id ?? ""}
                 onChange={(event) => {
-                  setStickerLibrary(event.target.value as StickerLibrary);
+                  setStickerPackId(event.target.value);
                   setStickerPackCategoryId("");
                   setStickerPackPage(0);
-                  setNelkoPage(0);
                 }}
               >
-                <option value="original">Label Studio originals</option>
                 {STICKER_PACK_CATALOG.packs.map((pack) => (
-                  <option
-                    value={`${STICKER_PACK_LIBRARY_PREFIX}${pack.id}`}
-                    key={pack.id}
-                  >
+                  <option value={pack.id} key={pack.id}>
                     {pack.name} ({stickerPackAssetCount(pack.id)})
                   </option>
                 ))}
-                <option value="nelko">
-                  Nelko materials{nelkoCatalog ? ` (${nelkoCatalog.count})` : ""}
-                </option>
               </select>
             </label>
-            {stickerLibrary === "original" ? (
-              <>
-                <label>
-                  Category
-                  <select
-                    value={stickerCategory}
-                    onChange={(event) =>
-                      setStickerCategory(event.target.value as StickerCategory)
-                    }
-                  >
-                    {STICKER_CATEGORIES.map((category) => (
-                      <option value={category.id} key={category.id}>
-                        {category.name} ({originalStickerCount(category.id)})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="sticker-grid">
-                  {STICKERS.filter(
-                    (sticker) => sticker.category === stickerCategory,
-                  ).map((sticker) => (
-                    <button
-                      key={sticker.id}
-                      title={sticker.name}
-                      onClick={() => addSticker(sticker.id)}
-                    >
-                      <span dangerouslySetInnerHTML={{ __html: sticker.svg }} />
-                      <small>{sticker.name}</small>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : selectedStickerPack && activeStickerPackCategory ? (
+            {selectedStickerPack && activeStickerPackCategory ? (
               <>
                 <label>
                   Category
@@ -900,92 +991,8 @@ function App() {
                   .
                 </p>
               </>
-            ) : nelkoCatalogError ? (
-              <p className="catalog-status error">{nelkoCatalogError}</p>
-            ) : !nelkoCatalog ? (
-              <p className="catalog-status">Loading Nelko materials...</p>
             ) : (
-              <>
-                <label>
-                  Collection
-                  <select
-                    value={activeNelkoGroup ? String(activeNelkoGroup.id) : ""}
-                    onChange={(event) => {
-                      const nextGroup = nelkoCategoryGroups.find(
-                        (group) => String(group.id) === event.target.value,
-                      );
-                      setNelkoGroupId(event.target.value);
-                      setNelkoCategoryId(
-                        nextGroup?.categories[0]
-                          ? String(nextGroup.categories[0].id)
-                          : "",
-                      );
-                      setNelkoPage(0);
-                    }}
-                  >
-                    {nelkoCategoryGroups.map((group) => (
-                      <option value={group.id} key={group.id}>
-                        {group.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Category
-                  <select
-                    value={
-                      activeNelkoCategory ? String(activeNelkoCategory.id) : ""
-                    }
-                    onChange={(event) => {
-                      setNelkoCategoryId(event.target.value);
-                      setNelkoPage(0);
-                    }}
-                  >
-                    {(activeNelkoGroup?.categories ?? []).map((category) => (
-                      <option value={category.id} key={category.id}>
-                        {category.name} ({category.materialIds.length})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="sticker-grid nelko-sticker-grid">
-                  {visibleNelkoMaterials.map((material) => (
-                    <button
-                      key={material.id}
-                      title={`Nelko material #${material.id}`}
-                      aria-label={`Add Nelko material ${material.id}`}
-                      onClick={() => addSticker(nelkoStickerId(material.id))}
-                    >
-                      <img
-                        src={nelkoMaterialSource(material)}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <small>#{material.id}</small>
-                    </button>
-                  ))}
-                </div>
-                <div className="sticker-pagination">
-                  <button
-                    className="button quiet"
-                    disabled={safeNelkoPage === 0}
-                    onClick={() => setNelkoPage(safeNelkoPage - 1)}
-                  >
-                    Previous
-                  </button>
-                  <span>
-                    {safeNelkoPage + 1} / {nelkoPageCount}
-                  </span>
-                  <button
-                    className="button quiet"
-                    disabled={safeNelkoPage + 1 >= nelkoPageCount}
-                    onClick={() => setNelkoPage(safeNelkoPage + 1)}
-                  >
-                    Next
-                  </button>
-                </div>
-              </>
+              <p className="catalog-status error">Sticker packs are unavailable.</p>
             )}
           </PanelSection>
 
@@ -1026,46 +1033,72 @@ function App() {
 
           <PanelSection title="Selected layer">
             <div className="layer-tool-grid">
-              <button className="button quiet" onClick={duplicateSelection} disabled={!selection}>
-                Duplicate
-              </button>
-              <button className="button quiet" onClick={() => moveSelection("forward")} disabled={!selection}>
-                Forward
-              </button>
-              <button className="button quiet" onClick={() => moveSelection("backward")} disabled={!selection}>
-                Backward
+              <button
+                className="button quiet shortcut-button"
+                onClick={duplicateSelection}
+                disabled={!selection}
+                aria-keyshortcuts="Meta+D Control+D"
+              >
+                <span>Duplicate</span>
+                <kbd>⌘D</kbd>
               </button>
               <button
-                className="button quiet"
+                className="button quiet shortcut-button"
+                onClick={() => moveSelection("forward")}
+                disabled={!selection}
+                aria-keyshortcuts="Meta+] Control+]"
+              >
+                <span>Forward</span>
+                <kbd>⌘]</kbd>
+              </button>
+              <button
+                className="button quiet shortcut-button"
+                onClick={() => moveSelection("backward")}
+                disabled={!selection}
+                aria-keyshortcuts="Meta+[ Control+["
+              >
+                <span>Backward</span>
+                <kbd>⌘[</kbd>
+              </button>
+              <button
+                className="button quiet shortcut-button"
                 onClick={() => canvasRef.current?.centerSelection("horizontal")}
                 disabled={!selection}
+                aria-keyshortcuts="Alt+H"
               >
-                Center H
+                <span>Center H</span>
+                <kbd>⌥H</kbd>
               </button>
               <button
-                className="button quiet"
+                className="button quiet shortcut-button"
                 onClick={() => canvasRef.current?.centerSelection("vertical")}
                 disabled={!selection}
+                aria-keyshortcuts="Alt+V"
               >
-                Center V
+                <span>Center V</span>
+                <kbd>⌥V</kbd>
               </button>
               <button
-                className="button quiet"
+                className="button quiet shortcut-button"
                 onClick={() =>
                   selectedLayer &&
                   updateSelectedLayer({ locked: !selectedLayer.locked })
                 }
                 disabled={!selectedLayer}
+                aria-keyshortcuts="Meta+Shift+L Control+Shift+L"
               >
-                {selectedLayer?.locked ? "Unlock" : "Lock"}
+                <span>{selectedLayer?.locked ? "Unlock" : "Lock"}</span>
+                <kbd>⌘⇧L</kbd>
               </button>
             </div>
             <button
-              className="button danger quiet"
+              className="button danger quiet shortcut-button delete-layer-button"
               onClick={deleteSelection}
               disabled={!selection}
+              aria-keyshortcuts="Backspace Delete"
             >
-              Delete selected layer
+              <span>Delete selected layer</span>
+              <kbd>⌫</kbd>
             </button>
           </PanelSection>
         </aside>
@@ -1074,9 +1107,13 @@ function App() {
           <div className="canvas-heading">
             <div>
               <p className="section-label">Canvas</p>
-              <h2>Compose your label</h2>
+              <h2>{graffitiEnabled ? "Graffiti mode" : "Compose your label"}</h2>
             </div>
-            <p>Anything outside the white label is cropped.</p>
+            <p>
+              {graffitiEnabled
+                ? "Draw on the label with pen or spray."
+                : "Anything outside the white label is cropped."}
+            </p>
           </div>
           <div className="canvas-viewport">
             <LabelCanvas
@@ -1087,6 +1124,9 @@ function App() {
               onDocumentChange={setDocument}
               selection={selection}
               onSelectionChange={setSelection}
+              graffitiBrush={graffitiBrush}
+              graffitiLayerId={graffitiLayer?.id ?? null}
+              onGraffitiGesture={addGraffitiGesture}
             />
           </div>
         </section>
@@ -1156,7 +1196,16 @@ function App() {
               onClick={handlePrint}
               disabled={!connection || isPrinting}
             >
-              {isPrinting ? `Sending ${printProgress}%` : "Print label"}
+              {isPrinting ? (
+                <>
+                  <span className="print-ascii" aria-hidden="true">
+                    {PRINT_ANIMATION_FRAMES[printAnimationFrame]}
+                  </span>
+                  <span className="sr-only">Sending label to the printer</span>
+                </>
+              ) : (
+                "Print label"
+              )}
             </button>
             <p className="privacy-note">
               Photos stay in this browser. Print data travels directly to the printer over

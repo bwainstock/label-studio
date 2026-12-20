@@ -9,12 +9,12 @@ selection, or responsive layout.
 |---|---|---|
 | `src/editorModel.ts` | `EditorDocument`, layer constructors, layer operations | Ordered printable objects and immutable document changes |
 | `src/useHistoryState.ts` | `state`, `setState`, `undo`, `redo` | Bounded document history |
-| `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, selection transforms, snapping, centering, and full-resolution export |
-| `src/stickerCatalog.ts` | sticker lookup and image sources | Unified original, sticker-pack, and Nelko lookup |
+| `src/graffiti.ts` | graffiti brush, gesture, and spray-dot functions | Deterministic pen sampling and spray generation |
+| `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, graffiti input, selection transforms, snapping, centering, and full-resolution export |
+| `src/stickerCatalog.ts` | sticker lookup and image sources | Unified licensed sticker-pack lookup |
 | `src/stickerPackCatalog.ts` | pack metadata, stable IDs, and image sources | Validates licensed local packs and resolves SHA-versioned same-origin artwork |
-| `src/nelkoMaterialCatalog.ts` | local catalog loader and stable Nelko sticker IDs | Validates the generated catalog and resolves same-origin artwork |
 | `src/offlineCache.ts` | offline preparation state and cache orchestration | Registers the service worker and resumably caches the shell and sticker libraries |
-| `public/service-worker.js` | same-origin cache-first/network-first routing | Serves the editor and material assets after connectivity is removed |
+| `public/service-worker.js` | same-origin cache-first/network-first routing | Serves the editor and sticker assets after connectivity is removed |
 | `src/App.tsx` | page UI | Coordinates editor modules, printer connection, preview, and controls |
 
 ## Editor document
@@ -27,7 +27,7 @@ behind later elements. Every printable object has:
 - Locked and hidden state
 - A discriminated `kind`
 
-Supported layer kinds are photo, text, QR, and sticker. Add new printable
+Supported layer kinds are photo, text, QR, sticker, and graffiti. Add new printable
 objects to this union rather than creating parallel state in `App.tsx`.
 
 Document operations return a new document. This keeps history, undo/redo, and
@@ -47,19 +47,27 @@ remain independent from screen size.
 
 ## Stickers
 
-Stickers are local assets designed for monochrome thermal output. The original
-set is defined as inline SVG. Licensed packs are stored in
-`public/sticker-packs` with source and license metadata, while the authorized
-Nelko material library is synced into `public/nelko-materials`.
+Stickers are local assets designed for monochrome thermal output. The Open
+Peeps and Open Stickers packs are stored in `public/sticker-packs` with source
+and license metadata.
 
-The picker requires a category before showing artwork. Nelko's top-level
-collections narrow its leaf categories, and every large category is paginated
-so thousands of images are never mounted at once.
+The picker requires a category before showing artwork, and large categories
+are paginated so only a bounded set of images is mounted.
 
 Prefer simple silhouettes and thick strokes that survive 203-DPI printing.
 Sticker layers preserve the source aspect ratio when first placed. Keep vector
 art as SVG when it is already transparent and monochrome; the print pipeline
 performs the final luminance and threshold or dither conversion.
+
+## Graffiti
+
+Graffiti is one movable editor layer containing ordered gestures. A completed
+gesture is the history seam: pointer movement stays as a local canvas draft,
+then mouse/touch release commits one immutable document change.
+
+Pen gestures store sampled points and width. Spray gestures additionally store
+a pattern and seed; `graffiti.ts` regenerates the same dots for editor display,
+thermal preview, undo/redo, and print. Never use render-time randomness.
 
 ## Offline availability
 
@@ -69,16 +77,17 @@ Partial sticker downloads resume on the next visit, and the header reports
 progress until all assets are available. Users should wait for **Ready offline**
 before removing connectivity.
 
-Navigation and the catalog use network-first service-worker handling so a new
-deployment is discovered while online. Hashed application assets and sticker
-files use cache-first handling, with SHA-derived query versions to prevent
-stale artwork after a catalog refresh.
+Navigation uses network-first service-worker handling so a new deployment is
+discovered while online. Hashed application assets and sticker files use
+cache-first handling, with SHA-derived query versions to prevent stale artwork
+after a catalog refresh.
 
 ## Completion criteria
 
 Editor changes are complete when:
 
 - Document operations have focused tests.
+- Graffiti gestures remain deterministic and undo one gesture at a time.
 - Undo/redo remains valid.
 - Layer order matches canvas and print order.
 - Desktop and phone-sized canvases fit without affecting export.

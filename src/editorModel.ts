@@ -1,3 +1,5 @@
+import type { GraffitiGesture } from "./graffiti";
+
 export interface BaseLayer {
   id: string;
   x: number;
@@ -38,7 +40,17 @@ export interface StickerLayer extends BaseLayer {
   height: number;
 }
 
-export type EditorLayer = PhotoLayer | TextLayer | QrLayer | StickerLayer;
+export interface GraffitiLayer extends BaseLayer {
+  kind: "graffiti";
+  gestures: GraffitiGesture[];
+}
+
+export type EditorLayer =
+  | PhotoLayer
+  | TextLayer
+  | QrLayer
+  | StickerLayer
+  | GraffitiLayer;
 
 export interface EditorDocument {
   layers: EditorLayer[];
@@ -99,6 +111,16 @@ export function createStickerLayer(
   };
 }
 
+export function createGraffitiLayer(): GraffitiLayer {
+  return {
+    ...baseLayer(),
+    kind: "graffiti",
+    x: 0,
+    y: 0,
+    gestures: [],
+  };
+}
+
 export function createPhotoLayer(
   src: string,
   naturalWidth: number,
@@ -129,6 +151,33 @@ export function updateLayer(
 
 export function removeLayer(document: EditorDocument, id: string): EditorDocument {
   return { layers: document.layers.filter((layer) => layer.id !== id) };
+}
+
+export function appendGraffitiGesture(
+  document: EditorDocument,
+  id: string,
+  gesture: GraffitiGesture,
+): EditorDocument {
+  const layer = document.layers.find((candidate) => candidate.id === id);
+  if (layer?.kind !== "graffiti" || layer.locked) return document;
+  return updateLayer(document, id, {
+    gestures: [...layer.gestures, gesture],
+  });
+}
+
+export function clearGraffitiLayer(
+  document: EditorDocument,
+  id: string,
+): EditorDocument {
+  const layer = document.layers.find((candidate) => candidate.id === id);
+  if (
+    layer?.kind !== "graffiti" ||
+    layer.locked ||
+    layer.gestures.length === 0
+  ) {
+    return document;
+  }
+  return updateLayer(document, id, { gestures: [] });
 }
 
 export function duplicateLayer(
@@ -172,6 +221,7 @@ export function layerDisplayName(layer: EditorLayer): string {
     text: layer.kind === "text" ? layer.text || "Text" : "Text",
     qr: "QR code",
     sticker: "Sticker",
+    graffiti: "Graffiti",
   };
   return names[layer.kind];
 }
