@@ -681,9 +681,14 @@ function App() {
   return (
     <main>
       <header className="topbar">
-        <div>
-          <p className="eyebrow">PL70E-BT / 203 DPI</p>
-          <h1>Nelko Label Studio</h1>
+        <div className="brand-lockup">
+          <span className="brand-mark" aria-hidden="true">
+            <span />
+          </span>
+          <div>
+            <h1>Nelko Label Studio</h1>
+            <p className="eyebrow">PL70e-BT · 203 dpi direct thermal</p>
+          </div>
         </div>
         <div className="printer-actions">
           {offlineCache.phase === "error" ? (
@@ -808,12 +813,14 @@ function App() {
             <div className="segmented">
               <button
                 className={orientation === "portrait" ? "active" : ""}
+                aria-pressed={orientation === "portrait"}
                 onClick={() => setOrientation("portrait")}
               >
                 Portrait
               </button>
               <button
                 className={orientation === "landscape" ? "active" : ""}
+                aria-pressed={orientation === "landscape"}
                 onClick={() => setOrientation("landscape")}
               >
                 Landscape
@@ -1304,7 +1311,11 @@ function App() {
                   className={`layer-row ${selection === layer.id ? "selected" : ""}`}
                   key={layer.id}
                 >
-                  <button className="layer-name" onClick={() => setSelection(layer.id)}>
+                  <button
+                    className="layer-name"
+                    aria-pressed={selection === layer.id}
+                    onClick={() => setSelection(layer.id)}
+                  >
                     {layerName(layer)}
                   </button>
                   <button
