@@ -4,9 +4,10 @@ Research date: 2026-12-19
 
 ## Recommendation
 
-Ship Open Peeps from the creator-provided archive. Do not bundle Craftwork's
-Open Stickers without written permission that explicitly covers an
-end-user-editable asset library.
+Ship Open Peeps from the creator-provided archive and Open Stickers from
+Craftwork's official SVG endpoints. The repository owner confirmed that
+Craftwork granted explicit permission for Open Stickers to be bundled and
+redistributed in this end-user-editable library with no additional conditions.
 
 ## Licensing
 
@@ -46,20 +47,24 @@ and Shapes. The linked sources are Craftwork's
 [product page](https://craftwork.gumroad.com/l/gxaylb) and
 [Figma file](https://www.figma.com/community/file/1103720038824631191/Open-Stickers-from-Craftwork).
 
-Craftwork's current [license](https://craftwork.design/license) prohibits
+Craftwork's standard [license](https://craftwork.design/license) prohibits
 redistributing items under the free Commercial License. The Extended License
 does not clearly authorize exposing the artwork as an editable asset library
 and still restricts sharing the item itself or lightly modified copies.
 Recoloring or rasterizing the SVGs does not remove those restrictions.
 Craftwork's [terms of use](https://craftwork.design/terms-of-use) also restrict
-automated collection. Written permission is required before importing this
-pack.
+automated collection.
+
+On 2026-12-19, the repository owner confirmed explicit permission to bundle
+and redistribute Open Stickers in this app, including its end-user-editable
+sticker picker, with no additional conditions. That authorization is the basis
+for importing the pack; the standard public license alone is not.
 
 The terms state that files downloaded under earlier license versions retain
 the terms in effect when acquired, so a previously licensed copy would need
 its original license reviewed separately.
 
-## Format decision
+## Format decisions
 
 Keep the Open Peeps templates as their original SVGs rather than converting
 them to PNG:
@@ -73,3 +78,8 @@ them to PNG:
 If a future pack only supplies color raster artwork, preserve its alpha channel
 and validate the result in thermal preview before inclusion. Do not make every
 white pixel transparent because white shapes can be intentional artwork.
+
+Keep Open Stickers as SVG as well. The official artwork is colorful, but the
+existing print pipeline already converts the composed canvas to luminance and
+then thresholds or dithers it. Preserving vectors avoids an unnecessary PNG
+conversion and lets thermal preview remain the decision seam for each design.

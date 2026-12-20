@@ -9,8 +9,6 @@ const ASSET_DIRECTORY = fileURLToPath(
 const CATALOG_PATH = fileURLToPath(
   new URL("../src/stickerPacks.json", import.meta.url),
 );
-const EXPECTED_OPEN_PEEPS_ASSETS = 189;
-
 const openPeeps = {
   id: "open-peeps",
   name: "Open Peeps",
@@ -25,6 +23,58 @@ const openPeeps = {
     { id: "covid-19", name: "COVID-19" },
   ],
 };
+
+const openStickers = {
+  id: "open-stickers",
+  name: "Open Stickers",
+  creator: "Craftwork",
+  sourceUrl: "https://openstickers.craftwork.design/",
+  licenseName: "Used with permission",
+  licenseUrl: "https://craftwork.design/product/open-stickers",
+  categories: [
+    { id: "technologies", name: "Technologies" },
+    { id: "nature", name: "Nature" },
+    { id: "life", name: "Life" },
+    { id: "shapes", name: "Shapes" },
+  ],
+};
+
+const packDefinitions = [
+  {
+    pack: openPeeps,
+    expectedAssets: 189,
+    assetName(categoryId, basename) {
+      const number = basename.match(/(\d+)$/)?.[1];
+      if (!number) throw new Error(`Could not name ${categoryId}/${basename}.`);
+
+      if (categoryId === "bust") return `Bust ${number}`;
+      if (categoryId === "standing") return `Standing ${number}`;
+      if (categoryId === "sitting") return `Sitting ${number}`;
+      if (basename.startsWith("bust-mask-")) return `Masked bust ${number}`;
+      if (basename.startsWith("doc-nurse-")) return `Doctor or nurse ${number}`;
+      if (basename.startsWith("pose-mask-")) return `Masked standing ${number}`;
+      if (basename.startsWith("sit-mask-")) return `Masked sitting ${number}`;
+      throw new Error(`Could not name ${categoryId}/${basename}.`);
+    },
+  },
+  {
+    pack: openStickers,
+    expectedAssets: 80,
+    assetName(categoryId, basename) {
+      const number = basename.match(/(\d+)$/)?.[1];
+      if (!number) throw new Error(`Could not name ${categoryId}/${basename}.`);
+
+      const singular = {
+        technologies: "Tech",
+        nature: "Nature",
+        life: "Life",
+        shapes: "Shape",
+      }[categoryId];
+      if (!singular) throw new Error(`Unknown Open Stickers category ${categoryId}.`);
+      return `${singular} ${number}`;
+    },
+  },
+];
 
 function sha256(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
@@ -47,25 +97,12 @@ function dimensions(svg, file) {
   return { width, height };
 }
 
-function assetName(categoryId, basename) {
-  const number = basename.match(/(\d+)$/)?.[1];
-  if (!number) throw new Error(`Could not name ${categoryId}/${basename}.`);
-
-  if (categoryId === "bust") return `Bust ${number}`;
-  if (categoryId === "standing") return `Standing ${number}`;
-  if (categoryId === "sitting") return `Sitting ${number}`;
-  if (basename.startsWith("bust-mask-")) return `Masked bust ${number}`;
-  if (basename.startsWith("doc-nurse-")) return `Doctor or nurse ${number}`;
-  if (basename.startsWith("pose-mask-")) return `Masked standing ${number}`;
-  if (basename.startsWith("sit-mask-")) return `Masked sitting ${number}`;
-  throw new Error(`Could not name ${categoryId}/${basename}.`);
-}
-
-async function collectOpenPeepsAssets() {
+async function collectPackAssets(definition) {
   const assets = [];
+  const { pack } = definition;
 
-  for (const category of openPeeps.categories) {
-    const directory = path.join(ASSET_DIRECTORY, openPeeps.id, category.id);
+  for (const category of pack.categories) {
+    const directory = path.join(ASSET_DIRECTORY, pack.id, category.id);
     const entries = (await readdir(directory))
       .filter((entry) => entry.endsWith(".svg"))
       .sort((left, right) =>
@@ -73,7 +110,7 @@ async function collectOpenPeepsAssets() {
       );
 
     for (const entry of entries) {
-      const file = path.posix.join(openPeeps.id, category.id, entry);
+      const file = path.posix.join(pack.id, category.id, entry);
       const absolutePath = path.join(directory, entry);
       const contents = await readFile(absolutePath);
       const source = contents.toString("utf8");
@@ -84,9 +121,9 @@ async function collectOpenPeepsAssets() {
       const basename = path.basename(entry, ".svg");
       assets.push({
         id: `${category.id}-${basename}`,
-        packId: openPeeps.id,
+        packId: pack.id,
         categoryId: category.id,
-        name: assetName(category.id, basename),
+        name: definition.assetName(category.id, basename),
         ...dimensions(source, file),
         file,
         bytes: contents.length,
@@ -95,18 +132,21 @@ async function collectOpenPeepsAssets() {
     }
   }
 
-  if (assets.length !== EXPECTED_OPEN_PEEPS_ASSETS) {
+  if (assets.length !== definition.expectedAssets) {
     throw new Error(
-      `Expected ${EXPECTED_OPEN_PEEPS_ASSETS} Open Peeps assets, found ${assets.length}.`,
+      `Expected ${definition.expectedAssets} ${pack.name} assets, found ${assets.length}.`,
     );
   }
   return assets;
 }
 
+const assets = (
+  await Promise.all(packDefinitions.map((definition) => collectPackAssets(definition)))
+).flat();
 const catalog = {
   schemaVersion: 1,
-  packs: [openPeeps],
-  assets: await collectOpenPeepsAssets(),
+  packs: packDefinitions.map((definition) => definition.pack),
+  assets,
 };
 
 await writeFile(CATALOG_PATH, `${JSON.stringify(catalog, null, 2)}\n`);
