@@ -51,12 +51,17 @@ import {
   type OfflineCacheState,
 } from "./offlineCache";
 import {
+  createQuickStartDocument,
+  type QuickStartTemplate,
+} from "./quickStartTemplates";
+import {
   createThermalPreviewCanvas,
   discoverPrinter,
   isWebBluetoothSupported,
   printCanvas,
   PrinterConnection,
 } from "./printer";
+import { getPrintWorkflowState } from "./printWorkflow";
 import { getSticker } from "./stickerCatalog";
 import {
   STICKER_PACK_CATALOG,
@@ -166,23 +171,21 @@ function ToolIcon({ tool }: { tool: ToolId }) {
   );
 }
 
-type MobileTool = "setup" | "add" | "layers" | "print" | null;
+type MobileTool = "setup" | "add" | "layers" | null;
 
 const MOBILE_TOOL_LABELS: Record<Exclude<MobileTool, null>, string> = {
   setup: "Label setup",
   add: "Add to label",
   layers: "Arrange layers",
-  print: "Print label",
 };
 
 function App() {
   const canvasRef = useRef<LabelCanvasHandle>(null);
-  const initialDocument = useMemo<EditorDocument>(() => {
-    const text = createTextLayer("Hello from Mac");
-    text.x = 28;
-    text.y = 28;
-    return { layers: [text] };
-  }, []);
+  const quickStartPhotoInputRef = useRef<HTMLInputElement>(null);
+  const initialDocument = useMemo<EditorDocument>(
+    () => createQuickStartDocument("blank", 0, 0),
+    [],
+  );
   const {
     state: document,
     setState: setDocument,
@@ -194,6 +197,7 @@ function App() {
 
   const [presetId, setPresetId] = useState("4x6");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
+  const [showQuickStart, setShowQuickStart] = useState(true);
   const [selection, setSelection] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolId>("text");
   const [newText, setNewText] = useState("");
@@ -215,6 +219,7 @@ function App() {
     width: number;
     height: number;
   } | null>(null);
+  const [printWorkflowOpen, setPrintWorkflowOpen] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [connection, setConnection] = useState<PrinterConnection | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -229,7 +234,8 @@ function App() {
   const [mobileTool, setMobileTool] = useState<MobileTool>(null);
   const mobileSheetHeadingRef = useRef<HTMLHeadingElement>(null);
   const mobileToolTriggerRef = useRef<HTMLButtonElement>(null);
-  const thermalPreviewButtonRef = useRef<HTMLButtonElement>(null);
+  const printTriggerRef = useRef<HTMLButtonElement>(null);
+  const printWorkflowHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const iosNeedsBluefy = needsBluefy(
     {
@@ -242,7 +248,7 @@ function App() {
   const [showBluefyPrompt, setShowBluefyPrompt] = useState(
     () => iosNeedsBluefy && localStorage.getItem("bluefy-prompt-dismissed") !== "true",
   );
-  const modalOpen = showBluefyPrompt || Boolean(thermalPreview) || showCamera;
+  const modalOpen = showBluefyPrompt || printWorkflowOpen || showCamera;
 
   useEffect(() => {
     const unsubscribe = subscribeOfflineCache(setOfflineCache);
@@ -276,17 +282,13 @@ function App() {
   }, [modalOpen]);
 
   useEffect(() => {
-    if (!showBluefyPrompt && !thermalPreview) return;
-
-    function handleModalEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      if (thermalPreview) closeThermalPreview();
-      else dismissBluefyPrompt();
+    if (!showBluefyPrompt) return;
+    function closeBluefyPrompt(event: KeyboardEvent) {
+      if (event.key === "Escape") dismissBluefyPrompt();
     }
-
-    window.addEventListener("keydown", handleModalEscape);
-    return () => window.removeEventListener("keydown", handleModalEscape);
-  }, [showBluefyPrompt, thermalPreview]);
+    window.addEventListener("keydown", closeBluefyPrompt);
+    return () => window.removeEventListener("keydown", closeBluefyPrompt);
+  }, [showBluefyPrompt]);
 
   useEffect(() => {
     if (!mobileTool) return;
@@ -369,7 +371,7 @@ function App() {
   }, [graffitiEnabled, graffitiLayer]);
 
   useEffect(() => {
-    if (thermalPreview || showBluefyPrompt || showCamera) return;
+    if (modalOpen) return;
 
     function handleHistoryShortcut(event: KeyboardEvent) {
       if (isEditableTarget(event.target)) return;
@@ -382,7 +384,7 @@ function App() {
 
     window.addEventListener("keydown", handleHistoryShortcut);
     return () => window.removeEventListener("keydown", handleHistoryShortcut);
-  }, [redo, showBluefyPrompt, showCamera, thermalPreview, undo]);
+  }, [modalOpen, redo, undo]);
 
   useEffect(() => {
     setDocument((current) => {
@@ -418,7 +420,7 @@ function App() {
   }, [setDocument, stageHeight, stageWidth]);
 
   useEffect(() => {
-    if (!selection || thermalPreview || showBluefyPrompt || showCamera) return;
+    if (!selection || modalOpen) return;
     const selectedId = selection;
 
     function handleLayerShortcut(event: KeyboardEvent) {
@@ -461,9 +463,7 @@ function App() {
     selection,
     selectedLayer,
     setDocument,
-    showBluefyPrompt,
-    showCamera,
-    thermalPreview,
+    modalOpen,
   ]);
 
   function placePhoto(
@@ -517,6 +517,7 @@ function App() {
         ...current.layers.filter((layer) => layer.kind !== "photo"),
       ],
     }));
+    setShowQuickStart(false);
     setSelection(photo.id);
     setNotice({
       kind: "info",
@@ -551,6 +552,7 @@ function App() {
     layer.x = 24;
     layer.y = 24 + document.layers.filter((item) => item.kind === "text").length * 34;
     setDocument((current) => ({ layers: [...current.layers, layer] }));
+    setShowQuickStart(false);
     setSelection(layer.id);
     setNewText("");
   }
@@ -560,6 +562,7 @@ function App() {
     layer.x = (stageWidth - layer.width) / 2;
     layer.y = (stageHeight - layer.height) / 2;
     setDocument((current) => ({ layers: [...current.layers, layer] }));
+    setShowQuickStart(false);
     setSelection(layer.id);
   }
 
@@ -578,6 +581,7 @@ function App() {
       layer.y = (stageHeight - layer.height) / 2;
     }
     setDocument((current) => ({ layers: [...current.layers, layer] }));
+    setShowQuickStart(false);
     setSelection(layer.id);
   }
 
@@ -601,7 +605,29 @@ function App() {
       setDocument((current) => ({ layers: [...current.layers, layer] }));
       setSelection(layer.id);
     }
+    setShowQuickStart(false);
     setGraffitiEnabled(true);
+  }
+
+  function startQuickLabel(template: QuickStartTemplate) {
+    if (template === "blank") {
+      setSelection(null);
+      setShowQuickStart(false);
+      return;
+    }
+
+    if (template === "shipping") {
+      const shippingPreset = LABEL_PRESETS.find((candidate) => candidate.id === "4x6")!;
+      const width = shippingPreset.widthMm * EDITOR_PIXELS_PER_MM;
+      const height = shippingPreset.heightMm * EDITOR_PIXELS_PER_MM;
+      setPresetId(shippingPreset.id);
+      setOrientation("portrait");
+      setDocument(createQuickStartDocument(template, width, height));
+    } else {
+      setDocument(createQuickStartDocument(template, stageWidth, stageHeight));
+    }
+    setSelection(null);
+    setShowQuickStart(false);
   }
 
   function finishGraffiti() {
@@ -684,7 +710,7 @@ function App() {
     return canvas;
   }
 
-  function handleThermalPreview() {
+  function updateThermalPreview() {
     try {
       const preview = createThermalPreviewCanvas(exportPrintCanvas(), {
         threshold,
@@ -704,9 +730,18 @@ function App() {
     }
   }
 
-  function closeThermalPreview() {
+  function openPrintWorkflow(trigger?: HTMLButtonElement) {
+    if (trigger) printTriggerRef.current = trigger;
+    setMobileTool(null);
+    setPrintWorkflowOpen(true);
+    setNotice(null);
+  }
+
+  function closePrintWorkflow() {
+    if (isPrinting) return;
+    setPrintWorkflowOpen(false);
     setThermalPreview(null);
-    window.requestAnimationFrame(() => thermalPreviewButtonRef.current?.focus());
+    window.requestAnimationFrame(() => printTriggerRef.current?.focus());
   }
 
   async function handlePrint() {
@@ -747,6 +782,37 @@ function App() {
     }
     return layerDisplayName(layer);
   }
+
+  const webBluetoothSupported = isWebBluetoothSupported();
+  const printWorkflowState = getPrintWorkflowState({
+    connectedPrinterName: connection
+      ? connection.device.name ?? "PL70e-BT"
+      : null,
+    isConnecting,
+    isPrinting,
+    webBluetoothSupported,
+    iosNeedsBluefy,
+  });
+
+  useEffect(() => {
+    if (!printWorkflowOpen) return;
+    printWorkflowHeadingRef.current?.focus();
+  }, [printWorkflowOpen]);
+
+  useEffect(() => {
+    if (!printWorkflowOpen) return;
+    const frame = window.requestAnimationFrame(updateThermalPreview);
+    return () => window.cancelAnimationFrame(frame);
+  }, [dither, invert, printWorkflowOpen, threshold]);
+
+  useEffect(() => {
+    if (!printWorkflowOpen || isPrinting) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") closePrintWorkflow();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isPrinting, printWorkflowOpen]);
 
   return (
     <>
@@ -789,12 +855,16 @@ function App() {
               {offlineCacheLabel(offlineCache)}
             </span>
           )}
-          <span className={`connection-pill ${connection ? "connected" : ""}`}>
-            <span className="status-dot" />
-            {connection ? connection.device.name : "No printer"}
-          </span>
-          <button className="button secondary" onClick={handleDiscover} disabled={isConnecting}>
-            {isConnecting ? "Searching…" : connection ? "Change printer" : "Discover printer"}
+          <button
+            ref={printTriggerRef}
+            className="button topbar-print-button"
+            onClick={(event) => openPrintWorkflow(event.currentTarget)}
+          >
+            <span>Print</span>
+            <span className="topbar-print-status">
+              <span className={`status-dot ${connection ? "connected" : ""}`} />
+              {connection ? connection.device.name ?? "PL70e-BT" : "Printer setup"}
+            </span>
           </button>
         </div>
       </header>
@@ -811,7 +881,7 @@ function App() {
           </a>
           . Install it, then open this site inside Bluefy.
         </div>
-      ) : !isWebBluetoothSupported() ? (
+      ) : !webBluetoothSupported ? (
         <div
           className="browser-warning"
           inert={modalOpen}
@@ -856,39 +926,204 @@ function App() {
         </div>
       ) : null}
 
-      {thermalPreview ? (
-        <div className="modal-backdrop">
+      {printWorkflowOpen ? (
+        <div className="modal-backdrop print-workflow-backdrop">
           <section
-            className="thermal-preview-modal"
+            id="print-workflow-dialog"
+            className="print-workflow"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="thermal-preview-title"
+            aria-labelledby="print-workflow-title"
           >
-            <div className="modal-heading">
+            <div className="print-workflow-heading">
               <div>
-                <p className="section-label">Exact print bitmap</p>
-                <h2 id="thermal-preview-title">Thermal preview</h2>
+                <p className="section-label">Print workflow</p>
+                <h2 id="print-workflow-title" ref={printWorkflowHeadingRef} tabIndex={-1}>
+                  Ready the label
+                </h2>
               </div>
               <button
                 className="button quiet"
-                onClick={closeThermalPreview}
-                autoFocus
+                onClick={closePrintWorkflow}
+                disabled={isPrinting}
               >
                 Close
               </button>
             </div>
-            <div className="thermal-preview-image">
-              <img
-                src={thermalPreview.url}
-                alt="Black and white thermal print preview"
-                width={thermalPreview.width}
-                height={thermalPreview.height}
-              />
+
+            <div className="print-workflow-preview">
+              <div className="print-preview-heading">
+                <div>
+                  <h3>Thermal preview</h3>
+                  <p>Exact black-and-white bitmap sent to the printer.</p>
+                </div>
+                <button className="button quiet compact" onClick={updateThermalPreview}>
+                  Refresh
+                </button>
+              </div>
+              <div className="thermal-preview-image">
+                {thermalPreview ? (
+                  <img
+                    src={thermalPreview.url}
+                    alt="Black and white thermal print preview"
+                    width={thermalPreview.width}
+                    height={thermalPreview.height}
+                  />
+                ) : (
+                  <p>Preparing preview…</p>
+                )}
+              </div>
             </div>
-            <p>
-              This preview uses the current threshold, dithering, inversion, orientation, and
-              physical label size.
-            </p>
+
+            <div className="print-workflow-controls">
+              <div className={`print-readiness ${printWorkflowState.kind}`} aria-live="polite">
+                <span className="print-readiness-dot" aria-hidden="true" />
+                <div>
+                  <h3>{printWorkflowState.title}</h3>
+                  <p>{printWorkflowState.detail}</p>
+                </div>
+              </div>
+
+              {printWorkflowState.action === "install-bluefy" ? (
+                <a
+                  className="button primary print-next-action"
+                  href={BLUEFY_APP_STORE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Install Bluefy
+                </a>
+              ) : printWorkflowState.action === "change-browser" ? (
+                <p className="print-blocked-action">
+                  Next: copy this page address and open it in Chrome or Edge.
+                </p>
+              ) : (
+                <button
+                  className="button print-next-action"
+                  onClick={handleDiscover}
+                  disabled={isConnecting || isPrinting}
+                >
+                  {isConnecting
+                    ? "Waiting for Bluetooth…"
+                    : connection
+                      ? "Change printer"
+                      : "Connect printer"}
+                </button>
+              )}
+
+              <div className="print-settings">
+                <div className="print-settings-heading">
+                  <h3>Print settings</h3>
+                  <span>{preset.name} · {orientation}</span>
+                </div>
+                <label>
+                  Darkness
+                  <div className="range-value">
+                    <input
+                      name="print-density"
+                      type="range"
+                      min="1"
+                      max="15"
+                      value={density}
+                      onChange={(event) => setDensity(Number(event.target.value))}
+                    />
+                    <span>{density}</span>
+                  </div>
+                </label>
+                <label>
+                  Black threshold
+                  <div className="range-value">
+                    <input
+                      name="black-threshold"
+                      type="range"
+                      min="40"
+                      max="230"
+                      value={threshold}
+                      onChange={(event) => setThreshold(Number(event.target.value))}
+                    />
+                    <span>{threshold}</span>
+                  </div>
+                </label>
+                <div className="print-checks">
+                  <label className="check-row">
+                    <input
+                      name="photo-dithering"
+                      type="checkbox"
+                      checked={dither}
+                      onChange={(event) => setDither(event.target.checked)}
+                    />
+                    Photo dithering
+                  </label>
+                  <label className="check-row">
+                    <input
+                      name="invert-output"
+                      type="checkbox"
+                      checked={invert}
+                      onChange={(event) => setInvert(event.target.checked)}
+                    />
+                    Invert
+                  </label>
+                </div>
+                <label>
+                  Copies
+                  <input
+                    name="copies"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="99"
+                    value={copies}
+                    onChange={(event) => {
+                      const nextCopies = Number(event.target.value);
+                      setCopies(
+                        Number.isFinite(nextCopies)
+                          ? Math.min(99, Math.max(1, nextCopies))
+                          : 1,
+                      );
+                    }}
+                  />
+                </label>
+              </div>
+
+              {notice ? (
+                <div
+                  className={`notice ${notice.kind}`}
+                  role={notice.kind === "error" ? "alert" : "status"}
+                  aria-live="polite"
+                >
+                  {notice.message}
+                </div>
+              ) : null}
+
+              <button
+                className="button print-button"
+                onClick={handlePrint}
+                disabled={printWorkflowState.action !== "print"}
+                aria-describedby={
+                  printWorkflowState.action === "print" ? undefined : "print-disabled-help"
+                }
+              >
+                {isPrinting ? (
+                  <>
+                    <span className="print-ascii" aria-hidden="true">
+                      {PRINT_ANIMATION_FRAMES[printAnimationFrame]}
+                    </span>
+                    <span className="sr-only">Sending label to the printer</span>
+                  </>
+                ) : (
+                  `Print ${copies === 1 ? "label" : `${copies} copies`}`
+                )}
+              </button>
+              {printWorkflowState.action !== "print" ? (
+                <p id="print-disabled-help" className="print-disabled-help">
+                  Complete the action above to enable printing.
+                </p>
+              ) : null}
+              <p className="privacy-note">
+                Photos stay in this browser. Print data travels directly to the printer over
+                Bluetooth.
+              </p>
+            </div>
           </section>
         </div>
       ) : null}
@@ -1063,9 +1298,9 @@ function App() {
                 <>
                   <div className="inline-input">
                     <input
-                      value={newText}
                       name="new-text"
                       autoComplete="off"
+                      value={newText}
                       onChange={(event) => setNewText(event.target.value)}
                       onKeyDown={(event) => {
                         if (event.key === "Enter") addText();
@@ -1305,6 +1540,79 @@ function App() {
             </p>
           </div>
           <div className="canvas-viewport">
+            {showQuickStart && document.layers.length === 0 ? (
+              <section className="quick-start" aria-labelledby="quick-start-title">
+                <div className="quick-start-copy">
+                  <p className="quick-start-kicker">Fresh roll, first label</p>
+                  <h2 id="quick-start-title">What are you making?</h2>
+                  <p>
+                    Start clean or choose a useful layout. Everything stays in
+                    this browser until you print.
+                  </p>
+                </div>
+                <div className="quick-start-options">
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => startQuickLabel("blank")}
+                  >
+                    <span className="quick-start-preview blank-preview" aria-hidden="true" />
+                    <span>
+                      <strong>Blank label</strong>
+                      <small>Build from an empty sheet</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => startQuickLabel("shipping")}
+                  >
+                    <span className="quick-start-preview shipping-preview" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span>
+                      <strong>Shipping label</strong>
+                      <small>Editable 4 × 6 address layout</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => quickStartPhotoInputRef.current?.click()}
+                  >
+                    <span className="quick-start-preview photo-preview" aria-hidden="true">
+                      <i />
+                    </span>
+                    <span>
+                      <strong>Photo label</strong>
+                      <small>Choose a photo from this device</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => startQuickLabel("qr")}
+                  >
+                    <span className="quick-start-preview qr-preview" aria-hidden="true" />
+                    <span>
+                      <strong>QR label</strong>
+                      <small>Start with a scannable code</small>
+                    </span>
+                  </button>
+                </div>
+                <input
+                  ref={quickStartPhotoInputRef}
+                  className="sr-only"
+                  type="file"
+                  name="quick-start-photo"
+                  accept="image/*"
+                  tabIndex={-1}
+                  onChange={handlePhotoUpload}
+                />
+              </section>
+            ) : null}
             <LabelCanvas
               ref={canvasRef}
               widthMm={designDimensions.widthMm}
@@ -1323,25 +1631,19 @@ function App() {
         <aside
           id="mobile-inspector-sheet"
           className={`panel inspector-panel ${
-            mobileTool === "layers" || mobileTool === "print" ? "mobile-sheet-open" : ""
+            mobileTool === "layers" ? "mobile-sheet-open" : ""
           }`}
-          data-active-tool={
-            mobileTool === "layers" || mobileTool === "print" ? mobileTool : undefined
-          }
-          aria-label="Inspector and print tools"
+          data-active-tool={mobileTool === "layers" ? mobileTool : undefined}
+          aria-label="Inspector and layer tools"
         >
           <div className="mobile-sheet-heading">
             <div>
-              <p className="section-label">
-                {mobileTool === "print" ? "Printer" : "Editing tools"}
-              </p>
+              <p className="section-label">Editing tools</p>
               <h2
-                ref={mobileTool === "layers" || mobileTool === "print" ? mobileSheetHeadingRef : undefined}
+                ref={mobileTool === "layers" ? mobileSheetHeadingRef : undefined}
                 tabIndex={-1}
               >
-                {mobileTool === "layers" || mobileTool === "print"
-                  ? MOBILE_TOOL_LABELS[mobileTool]
-                  : "Editing tools"}
+                {mobileTool === "layers" ? MOBILE_TOOL_LABELS[mobileTool] : "Editing tools"}
               </h2>
             </div>
             <button
@@ -1354,19 +1656,6 @@ function App() {
               }}
             >
               <span aria-hidden="true">×</span>
-            </button>
-          </div>
-          <div className="mobile-printer-status">
-            <span className={`connection-pill ${connection ? "connected" : ""}`}>
-              <span className="status-dot" />
-              {connection ? connection.device.name : "No printer"}
-            </span>
-            <button
-              className="button secondary"
-              onClick={handleDiscover}
-              disabled={isConnecting}
-            >
-              {isConnecting ? "Searching…" : connection ? "Change" : "Connect"}
             </button>
           </div>
           <section className="inspector-section selected-inspector">
@@ -1568,118 +1857,6 @@ function App() {
             </div>
           </section>
 
-          <section className="inspector-section thermal-section">
-            <div className="section-heading-row">
-              <div>
-                <p className="section-label">Printer rendering</p>
-                <h2>Thermal output</h2>
-              </div>
-            </div>
-            <label>
-              Darkness
-              <div className="range-value">
-                <input
-                  name="print-density"
-                  type="range"
-                  min="1"
-                  max="15"
-                  value={density}
-                  onChange={(event) => setDensity(Number(event.target.value))}
-                />
-                <span>{density}</span>
-              </div>
-            </label>
-            <label>
-              Black threshold
-              <div className="range-value">
-                <input
-                  name="black-threshold"
-                  type="range"
-                  min="40"
-                  max="230"
-                  value={threshold}
-                  onChange={(event) => setThreshold(Number(event.target.value))}
-                />
-                <span>{threshold}</span>
-              </div>
-            </label>
-            <label className="check-row">
-              <input
-                name="photo-dithering"
-                type="checkbox"
-                checked={dither}
-                onChange={(event) => setDither(event.target.checked)}
-              />
-              Photo dithering
-            </label>
-            <label className="check-row">
-              <input
-                name="invert-output"
-                type="checkbox"
-                checked={invert}
-                onChange={(event) => setInvert(event.target.checked)}
-              />
-              Invert black and white
-            </label>
-            <button
-              ref={thermalPreviewButtonRef}
-              className="button preview-button"
-              onClick={handleThermalPreview}
-            >
-              Thermal preview
-            </button>
-          </section>
-
-          <section className="inspector-section print-section">
-            <div className="section-heading-row">
-              <div>
-                <p className="section-label">Send label</p>
-                <h2>Print</h2>
-              </div>
-            </div>
-            <label>
-              Copies
-              <input
-                name="copies"
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="99"
-                value={copies}
-                onChange={(event) => setCopies(Math.max(1, Number(event.target.value)))}
-              />
-            </label>
-            <button
-              className="button print-button"
-              onClick={handlePrint}
-              disabled={!connection || isPrinting}
-            >
-              {isPrinting ? (
-                <>
-                  <span className="print-ascii" aria-hidden="true">
-                    {PRINT_ANIMATION_FRAMES[printAnimationFrame]}
-                  </span>
-                  <span className="sr-only">Sending label to the printer</span>
-                </>
-              ) : (
-                "Print label"
-              )}
-            </button>
-            <p className="privacy-note">
-              Photos stay in this browser. Print data travels directly to the printer over
-              Bluetooth.
-            </p>
-          </section>
-
-          {notice ? (
-            <div
-              className={`notice ${notice.kind}`}
-              role={notice.kind === "error" ? "alert" : "status"}
-              aria-live="polite"
-            >
-              {notice.message}
-            </div>
-          ) : null}
         </aside>
       </div>
 
@@ -1754,13 +1931,13 @@ function App() {
         </button>
         <button
           type="button"
-          className={mobileTool === "print" ? "active" : ""}
-          aria-pressed={mobileTool === "print"}
-          aria-controls="mobile-inspector-sheet"
-          aria-expanded={mobileTool === "print"}
+          className={printWorkflowOpen ? "active" : ""}
+          aria-pressed={printWorkflowOpen}
+          aria-controls="print-workflow-dialog"
+          aria-expanded={printWorkflowOpen}
           onClick={(event) => {
             mobileToolTriggerRef.current = event.currentTarget;
-            setMobileTool("print");
+            openPrintWorkflow(event.currentTarget);
           }}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -1,0 +1,99 @@
+export type PrintWorkflowState =
+  | {
+      kind: "browser-blocked";
+      title: string;
+      detail: string;
+      action: "install-bluefy" | "change-browser";
+    }
+  | {
+      kind: "disconnected";
+      title: string;
+      detail: string;
+      action: "connect";
+    }
+  | {
+      kind: "connecting";
+      title: string;
+      detail: string;
+      action: null;
+    }
+  | {
+      kind: "ready";
+      title: string;
+      detail: string;
+      action: "print";
+    }
+  | {
+      kind: "printing";
+      title: string;
+      detail: string;
+      action: null;
+    };
+
+interface PrintWorkflowStateInput {
+  connectedPrinterName?: string | null;
+  isConnecting: boolean;
+  isPrinting: boolean;
+  webBluetoothSupported: boolean;
+  iosNeedsBluefy: boolean;
+}
+
+export function getPrintWorkflowState({
+  connectedPrinterName,
+  isConnecting,
+  isPrinting,
+  webBluetoothSupported,
+  iosNeedsBluefy,
+}: PrintWorkflowStateInput): PrintWorkflowState {
+  if (iosNeedsBluefy) {
+    return {
+      kind: "browser-blocked",
+      title: "Bluefy is required on iPhone",
+      detail: "Install Bluefy, then open this label studio inside it to connect over Bluetooth.",
+      action: "install-bluefy",
+    };
+  }
+
+  if (!webBluetoothSupported) {
+    return {
+      kind: "browser-blocked",
+      title: "This browser cannot connect",
+      detail: "Open this page in Chrome or Edge to use Web Bluetooth.",
+      action: "change-browser",
+    };
+  }
+
+  if (isPrinting) {
+    return {
+      kind: "printing",
+      title: "Sending label",
+      detail: `Keep ${connectedPrinterName ?? "the printer"} nearby and this page open.`,
+      action: null,
+    };
+  }
+
+  if (isConnecting) {
+    return {
+      kind: "connecting",
+      title: "Choose your printer",
+      detail: "Select PL70e-BT in the Bluetooth prompt.",
+      action: null,
+    };
+  }
+
+  if (!connectedPrinterName) {
+    return {
+      kind: "disconnected",
+      title: "Connect a printer to continue",
+      detail: "Turn on the PL70e-BT and disconnect it from other phones or computers.",
+      action: "connect",
+    };
+  }
+
+  return {
+    kind: "ready",
+    title: `${connectedPrinterName} is ready`,
+    detail: "Review the thermal preview and settings, then print.",
+    action: "print",
+  };
+}
