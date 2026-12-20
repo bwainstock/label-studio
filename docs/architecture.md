@@ -14,6 +14,7 @@ selection, or responsive layout.
 | `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, graffiti input, selection transforms, snapping, centering, and full-resolution export |
 | `src/stickerCatalog.ts` | sticker lookup and image sources | Unified licensed sticker-pack lookup |
 | `src/stickerPackCatalog.ts` | pack metadata, stable IDs, and image sources | Validates licensed local packs and resolves SHA-versioned same-origin artwork |
+| `src/theme.ts` | theme options and persisted preference helpers | Keeps the original interface as the default and validates locally stored visual theme choices |
 | `src/offlineCache.ts` | offline preparation state and cache orchestration | Registers the service worker and resumably caches the shell and sticker libraries |
 | `public/service-worker.js` | same-origin cache-first/network-first routing | Serves the editor and sticker assets after connectivity is removed |
 | `src/App.tsx` | page UI | Coordinates editor modules, printer connection, preview, and controls |
@@ -45,6 +46,13 @@ tests on the same seam used by the UI.
 
 Responsive scaling is display-only. Print resolution and layer coordinates must
 remain independent from screen size.
+
+## Interface themes
+
+The setup panel owns the visual theme preference. `src/theme.ts` defines the
+allowed theme IDs and validates the locally stored choice; `App.tsx` applies the
+active ID to the document root. Theme styles may change presentation only and
+must not alter canvas dimensions, document state, export, or print behavior.
 
 ## Stickers
 
