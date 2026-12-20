@@ -247,7 +247,7 @@ export default function CameraCaptureModal({
           />
           {!isReady && !error ? (
             <span className="camera-status" aria-live="polite">
-              Starting camera...
+              Starting camera…
             </span>
           ) : null}
         </div>
@@ -275,7 +275,7 @@ export default function CameraCaptureModal({
             onClick={capturePhoto}
             disabled={!isReady || isCapturing || Boolean(error)}
           >
-            {isCapturing ? "Capturing..." : "Use photo"}
+            {isCapturing ? "Capturing…" : "Use photo"}
           </button>
         </div>
         <div

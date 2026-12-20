@@ -11,6 +11,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -29,6 +33,7 @@ textarea {
 
 button {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:disabled {
@@ -42,6 +47,24 @@ main {
   min-height: 100vh;
   overflow: hidden;
   flex-direction: column;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  color: #ffffff;
+  background: #2f6d4f;
+  border-radius: 7px;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+  transform: translateY(0);
 }
 
 .topbar {
@@ -171,6 +194,7 @@ button.offline-cache-pill {
   place-items: center;
   background: rgba(15, 17, 13, 0.68);
   backdrop-filter: blur(5px);
+  overscroll-behavior: contain;
 }
 
 .bluefy-modal {
@@ -367,7 +391,6 @@ textarea {
   background: #ffffff;
   border: 1px solid #c9ccbf;
   border-radius: 7px;
-  outline: none;
 }
 
 input,
@@ -381,9 +404,10 @@ textarea {
   resize: vertical;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid transparent;
   border-color: #527b60;
   box-shadow: 0 0 0 3px rgba(82, 123, 96, 0.12);
 }
@@ -449,6 +473,16 @@ input[type="checkbox"] {
 .button:hover:not(:disabled) {
   border-color: #92978a;
   transform: translateY(-1px);
+}
+
+.button:focus-visible,
+.segmented button:focus-visible,
+.sticker-grid button:focus-visible,
+.layer-name:focus-visible,
+.layer-toggle:focus-visible,
+.upload-button:focus-within {
+  outline: 3px solid rgba(47, 109, 79, 0.3);
+  outline-offset: 2px;
 }
 
 .button.secondary {
@@ -1093,6 +1127,22 @@ input[type="checkbox"] {
     height: auto;
     min-height: 100dvh;
     overflow: visible;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    .button:hover:not(:disabled) {
+      transform: none;
+    }
+
+    .panel-section-chevron,
+    .camera-shutter-inner,
+    .skip-link {
+      transition: none;
+    }
   }
 
   .topbar,

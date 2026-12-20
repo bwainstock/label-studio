@@ -101,7 +101,7 @@ function offlineCacheLabel(cache: OfflineCacheState): string {
   if (cache.phase === "ready") return "Ready offline";
   if (cache.phase === "unsupported") return "Offline unavailable";
   if (cache.phase === "error") return "Retry offline cache";
-  return "Preparing offline...";
+  return "Preparing offline…";
 }
 
 function offlineCacheTitle(cache: OfflineCacheState): string {
@@ -122,11 +122,17 @@ function offlineCacheTitle(cache: OfflineCacheState): string {
 interface PanelSectionProps {
   title: string;
   meta?: ReactNode;
+  defaultOpen?: boolean;
   children: ReactNode;
 }
 
-function PanelSection({ title, meta, children }: PanelSectionProps) {
-  const [isOpen, setIsOpen] = useState(false);
+function PanelSection({
+  title,
+  meta,
+  defaultOpen = false,
+  children,
+}: PanelSectionProps) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const contentId = useId();
 
   return (
@@ -151,6 +157,7 @@ function PanelSection({ title, meta, children }: PanelSectionProps) {
 
 function App() {
   const canvasRef = useRef<LabelCanvasHandle>(null);
+  const thermalPreviewButtonRef = useRef<HTMLButtonElement>(null);
   const initialDocument = useMemo<EditorDocument>(() => {
     const text = createTextLayer("Hello from Mac");
     text.x = 28;
@@ -183,7 +190,11 @@ function App() {
     completed: 0,
     total: 0,
   });
-  const [thermalPreviewUrl, setThermalPreviewUrl] = useState<string | null>(null);
+  const [thermalPreview, setThermalPreview] = useState<{
+    url: string;
+    width: number;
+    height: number;
+  } | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const [connection, setConnection] = useState<PrinterConnection | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -207,6 +218,7 @@ function App() {
   const [showBluefyPrompt, setShowBluefyPrompt] = useState(
     () => iosNeedsBluefy && localStorage.getItem("bluefy-prompt-dismissed") !== "true",
   );
+  const modalOpen = showBluefyPrompt || Boolean(thermalPreview) || showCamera;
 
   useEffect(() => {
     const unsubscribe = subscribeOfflineCache(setOfflineCache);
@@ -219,6 +231,7 @@ function App() {
       setPrintAnimationFrame(0);
       return;
     }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(
       () =>
         setPrintAnimationFrame(
@@ -228,6 +241,28 @@ function App() {
     );
     return () => window.clearInterval(timer);
   }, [isPrinting]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const previousFocus =
+      globalThis.document.activeElement instanceof HTMLElement
+        ? globalThis.document.activeElement
+        : null;
+    return () => previousFocus?.focus();
+  }, [modalOpen]);
+
+  useEffect(() => {
+    if (!showBluefyPrompt && !thermalPreview) return;
+
+    function handleModalEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (thermalPreview) closeThermalPreview();
+      else dismissBluefyPrompt();
+    }
+
+    window.addEventListener("keydown", handleModalEscape);
+    return () => window.removeEventListener("keydown", handleModalEscape);
+  }, [showBluefyPrompt, thermalPreview]);
 
   const preset = LABEL_PRESETS.find((candidate) => candidate.id === presetId)!;
   const mediaDimensions = useMemo(
@@ -282,6 +317,9 @@ function App() {
     safeStickerPackPage * STICKERS_PER_PAGE,
     (safeStickerPackPage + 1) * STICKERS_PER_PAGE,
   );
+  const layerCountLabel = `${document.layers.length} ${
+    document.layers.length === 1 ? "layer" : "layers"
+  }`;
 
   useEffect(() => {
     if (graffitiEnabled && (!graffitiLayer || graffitiLayer.locked)) {
@@ -290,7 +328,7 @@ function App() {
   }, [graffitiEnabled, graffitiLayer]);
 
   useEffect(() => {
-    if (thermalPreviewUrl || showBluefyPrompt || showCamera) return;
+    if (thermalPreview || showBluefyPrompt || showCamera) return;
 
     function handleHistoryShortcut(event: KeyboardEvent) {
       if (isEditableTarget(event.target)) return;
@@ -303,7 +341,7 @@ function App() {
 
     window.addEventListener("keydown", handleHistoryShortcut);
     return () => window.removeEventListener("keydown", handleHistoryShortcut);
-  }, [redo, showBluefyPrompt, showCamera, thermalPreviewUrl, undo]);
+  }, [redo, showBluefyPrompt, showCamera, thermalPreview, undo]);
 
   useEffect(() => {
     setDocument((current) => {
@@ -339,7 +377,7 @@ function App() {
   }, [setDocument, stageHeight, stageWidth]);
 
   useEffect(() => {
-    if (!selection || thermalPreviewUrl || showBluefyPrompt || showCamera) return;
+    if (!selection || thermalPreview || showBluefyPrompt || showCamera) return;
     const selectedId = selection;
 
     function handleLayerShortcut(event: KeyboardEvent) {
@@ -384,7 +422,7 @@ function App() {
     setDocument,
     showBluefyPrompt,
     showCamera,
-    thermalPreviewUrl,
+    thermalPreview,
   ]);
 
   function placePhoto(
@@ -612,7 +650,11 @@ function App() {
         dither,
         invert,
       });
-      setThermalPreviewUrl(preview.toDataURL("image/png"));
+      setThermalPreview({
+        url: preview.toDataURL("image/png"),
+        width: preview.width,
+        height: preview.height,
+      });
     } catch (error) {
       setNotice({
         kind: "error",
@@ -621,13 +663,18 @@ function App() {
     }
   }
 
+  function closeThermalPreview() {
+    setThermalPreview(null);
+    window.requestAnimationFrame(() => thermalPreviewButtonRef.current?.focus());
+  }
+
   async function handlePrint() {
     if (!connection) {
       setNotice({ kind: "error", message: "Discover and connect to a printer first." });
       return;
     }
     setIsPrinting(true);
-    setNotice({ kind: "info", message: "Preparing thermal bitmap..." });
+    setNotice({ kind: "info", message: "Preparing thermal bitmap…" });
     try {
       await printCanvas(
         connection,
@@ -661,8 +708,21 @@ function App() {
   }
 
   return (
-    <main>
-      <header className="topbar">
+    <>
+      <a
+        className="skip-link"
+        href="#editor-workspace"
+        inert={modalOpen}
+        aria-hidden={modalOpen}
+      >
+        Skip to editor
+      </a>
+      <main>
+      <header
+        className="topbar"
+        inert={modalOpen}
+        aria-hidden={modalOpen}
+      >
         <div>
           <p className="eyebrow">PL70E-BT / 203 DPI</p>
           <h1>Nelko Label Studio</h1>
@@ -692,13 +752,17 @@ function App() {
             {connection ? connection.device.name : "No printer"}
           </span>
           <button className="button secondary" onClick={handleDiscover} disabled={isConnecting}>
-            {isConnecting ? "Searching..." : connection ? "Change printer" : "Discover printer"}
+            {isConnecting ? "Searching…" : connection ? "Change printer" : "Discover printer"}
           </button>
         </div>
       </header>
 
       {iosNeedsBluefy ? (
-        <div className="browser-warning ios-warning">
+        <div
+          className="browser-warning ios-warning"
+          inert={modalOpen}
+          aria-hidden={modalOpen}
+        >
           Printing on iPhone requires{" "}
           <a href={BLUEFY_APP_STORE_URL} target="_blank" rel="noreferrer">
             Bluefy Web BLE Browser
@@ -706,16 +770,25 @@ function App() {
           . Install it, then open this site inside Bluefy.
         </div>
       ) : !isWebBluetoothSupported() ? (
-        <div className="browser-warning">
+        <div
+          className="browser-warning"
+          inert={modalOpen}
+          aria-hidden={modalOpen}
+        >
           Web Bluetooth is unavailable in this browser. Open this page in Chrome or Edge.
         </div>
       ) : null}
 
       {showBluefyPrompt ? (
         <div className="modal-backdrop">
-          <section className="bluefy-modal" role="dialog" aria-modal="true">
+          <section
+            className="bluefy-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bluefy-modal-title"
+          >
             <p className="section-label">iPhone Bluetooth setup</p>
-            <h2>Install Bluefy to print</h2>
+            <h2 id="bluefy-modal-title">Install Bluefy to print</h2>
             <p>
               Safari and Chrome on iPhone cannot connect directly to Bluetooth printers. Bluefy
               adds Web Bluetooth support and works with this label studio.
@@ -729,7 +802,11 @@ function App() {
               <a className="button primary app-store-button" href={BLUEFY_APP_STORE_URL}>
                 Install Bluefy
               </a>
-              <button className="button quiet" onClick={dismissBluefyPrompt}>
+              <button
+                className="button quiet"
+                onClick={dismissBluefyPrompt}
+                autoFocus
+              >
                 Not now
               </button>
             </div>
@@ -737,20 +814,34 @@ function App() {
         </div>
       ) : null}
 
-      {thermalPreviewUrl ? (
+      {thermalPreview ? (
         <div className="modal-backdrop">
-          <section className="thermal-preview-modal" role="dialog" aria-modal="true">
+          <section
+            className="thermal-preview-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="thermal-preview-title"
+          >
             <div className="modal-heading">
               <div>
                 <p className="section-label">Exact print bitmap</p>
-                <h2>Thermal preview</h2>
+                <h2 id="thermal-preview-title">Thermal preview</h2>
               </div>
-              <button className="button quiet" onClick={() => setThermalPreviewUrl(null)}>
+              <button
+                className="button quiet"
+                onClick={closeThermalPreview}
+                autoFocus
+              >
                 Close
               </button>
             </div>
             <div className="thermal-preview-image">
-              <img src={thermalPreviewUrl} alt="Black and white thermal print preview" />
+              <img
+                src={thermalPreview.url}
+                alt="Black and white thermal print preview"
+                width={thermalPreview.width}
+                height={thermalPreview.height}
+              />
             </div>
             <p>
               This preview uses the current threshold, dithering, inversion, orientation, and
@@ -767,12 +858,22 @@ function App() {
         />
       ) : null}
 
-      <div className="workspace">
+      <div
+        id="editor-workspace"
+        className="workspace"
+        inert={modalOpen}
+        aria-hidden={modalOpen}
+      >
         <aside className="panel controls-panel">
-          <PanelSection title="Label">
+          <PanelSection title="Label" defaultOpen>
             <label>
               Standard size
-              <select value={presetId} onChange={(event) => setPresetId(event.target.value)}>
+              <select
+                name="label-size"
+                autoComplete="off"
+                value={presetId}
+                onChange={(event) => setPresetId(event.target.value)}
+              >
                 {LABEL_PRESETS.map((option) => (
                   <option value={option.id} key={option.id}>
                     {option.name} · {option.note}
@@ -780,15 +881,19 @@ function App() {
                 ))}
               </select>
             </label>
-            <div className="segmented">
+            <div className="segmented" role="group" aria-label="Label orientation">
               <button
+                type="button"
                 className={orientation === "portrait" ? "active" : ""}
+                aria-pressed={orientation === "portrait"}
                 onClick={() => setOrientation("portrait")}
               >
                 Portrait
               </button>
               <button
+                type="button"
                 className={orientation === "landscape" ? "active" : ""}
+                aria-pressed={orientation === "landscape"}
                 onClick={() => setOrientation("landscape")}
               >
                 Landscape
@@ -799,7 +904,7 @@ function App() {
             </p>
           </PanelSection>
 
-          <PanelSection title="Edit history" meta={`${document.layers.length} layers`}>
+          <PanelSection title="Edit history" meta={layerCountLabel}>
             <div className="button-row">
               <button
                 className="button quiet shortcut-button"
@@ -826,7 +931,12 @@ function App() {
             <div className="photo-source-grid">
               <label className="upload-button">
                 Upload photo
-                <input type="file" accept="image/*" onChange={handlePhotoUpload} />
+                <input
+                  type="file"
+                  name="photo"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                />
               </label>
               <button
                 type="button"
@@ -850,12 +960,15 @@ function App() {
           <PanelSection title="Text overlay">
             <div className="inline-input">
               <input
+                aria-label="New text"
+                name="new-text"
+                autoComplete="off"
                 value={newText}
                 onChange={(event) => setNewText(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") addText();
                 }}
-                placeholder="Add label text"
+                placeholder="Add label text…"
               />
               <button className="button primary compact" onClick={addText}>
                 Add
@@ -866,6 +979,8 @@ function App() {
                 <label>
                   Selected text
                   <textarea
+                    name="selected-text"
+                    autoComplete="off"
                     value={selectedLayer.text}
                     rows={2}
                     onChange={(event) => updateSelectedLayer({ text: event.target.value })}
@@ -874,6 +989,7 @@ function App() {
                 <label>
                   Font size
                   <input
+                    name="font-size"
                     type="range"
                     min="10"
                     max="96"
@@ -891,6 +1007,8 @@ function App() {
             <label>
               Link or text
               <textarea
+                name="qr-value"
+                autoComplete="off"
                 value={qrValue}
                 rows={2}
                 onChange={(event) => setQrValue(event.target.value)}
@@ -903,6 +1021,8 @@ function App() {
               <label>
                 Selected QR value
                 <textarea
+                  name="selected-qr-value"
+                  autoComplete="off"
                   value={selectedLayer.value}
                   rows={2}
                   onChange={(event) => updateSelectedLayer({ value: event.target.value })}
@@ -947,6 +1067,7 @@ function App() {
               Line width
               <div className="range-value">
                 <input
+                  name="graffiti-width"
                   type="range"
                   min="2"
                   max="24"
@@ -962,6 +1083,8 @@ function App() {
               <label>
                 Spray pattern
                 <select
+                  name="spray-pattern"
+                  autoComplete="off"
                   value={sprayPattern}
                   onChange={(event) =>
                     setSprayPattern(event.target.value as SprayPattern)
@@ -989,6 +1112,8 @@ function App() {
             <label>
               Library
               <select
+                name="sticker-library"
+                autoComplete="off"
                 value={selectedStickerPack?.id ?? ""}
                 onChange={(event) => {
                   setStickerPackId(event.target.value);
@@ -1008,6 +1133,8 @@ function App() {
                 <label>
                   Category
                   <select
+                    name="sticker-category"
+                    autoComplete="off"
                     value={activeStickerPackCategory.id}
                     onChange={(event) => {
                       setStickerPackCategoryId(event.target.value);
@@ -1037,6 +1164,8 @@ function App() {
                         src={stickerPackAssetSource(asset)}
                         alt=""
                         className={asset.frame ? "frame-sticker-preview" : undefined}
+                        width={asset.width}
+                        height={asset.height}
                         loading="lazy"
                         decoding="async"
                       />
@@ -1232,11 +1361,12 @@ function App() {
         </section>
 
         <aside className="panel print-panel">
-          <PanelSection title="Thermal output">
+          <PanelSection title="Thermal output" defaultOpen>
             <label>
               Darkness
               <div className="range-value">
                 <input
+                  name="print-density"
                   type="range"
                   min="1"
                   max="15"
@@ -1250,6 +1380,7 @@ function App() {
               Black threshold
               <div className="range-value">
                 <input
+                  name="black-threshold"
                   type="range"
                   min="40"
                   max="230"
@@ -1261,6 +1392,7 @@ function App() {
             </label>
             <label className="check-row">
               <input
+                name="photo-dithering"
                 type="checkbox"
                 checked={dither}
                 onChange={(event) => setDither(event.target.checked)}
@@ -1269,22 +1401,29 @@ function App() {
             </label>
             <label className="check-row">
               <input
+                name="invert-output"
                 type="checkbox"
                 checked={invert}
                 onChange={(event) => setInvert(event.target.checked)}
               />
               Invert black and white
             </label>
-            <button className="button preview-button" onClick={handleThermalPreview}>
+            <button
+              ref={thermalPreviewButtonRef}
+              className="button preview-button"
+              onClick={handleThermalPreview}
+            >
               Thermal preview
             </button>
           </PanelSection>
 
-          <PanelSection title="Print">
+          <PanelSection title="Print" defaultOpen>
             <label>
               Copies
               <input
+                name="copies"
                 type="number"
+                inputMode="numeric"
                 min="1"
                 max="99"
                 value={copies}
@@ -1313,10 +1452,19 @@ function App() {
             </p>
           </PanelSection>
 
-          {notice ? <div className={`notice ${notice.kind}`}>{notice.message}</div> : null}
+          {notice ? (
+            <div
+              className={`notice ${notice.kind}`}
+              role={notice.kind === "error" ? "alert" : "status"}
+              aria-live="polite"
+            >
+              {notice.message}
+            </div>
+          ) : null}
         </aside>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
 
