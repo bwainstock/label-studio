@@ -11,6 +11,9 @@ import LabelCanvas, {
   EDITOR_PIXELS_PER_MM,
   LabelCanvasHandle,
 } from "./LabelCanvas";
+import CameraCaptureModal, {
+  type CameraCapture,
+} from "./CameraCapture";
 import { needsBluefy } from "./browserSupport";
 import {
   appendGraffitiGesture,
@@ -170,6 +173,7 @@ function App() {
     total: 0,
   });
   const [thermalPreviewUrl, setThermalPreviewUrl] = useState<string | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
   const [connection, setConnection] = useState<PrinterConnection | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [isConnecting, setIsConnecting] = useState(false);
@@ -275,7 +279,7 @@ function App() {
   }, [graffitiEnabled, graffitiLayer]);
 
   useEffect(() => {
-    if (!selection || thermalPreviewUrl || showBluefyPrompt) return;
+    if (!selection || thermalPreviewUrl || showBluefyPrompt || showCamera) return;
     const selectedId = selection;
 
     function handleLayerShortcut(event: KeyboardEvent) {
@@ -326,6 +330,7 @@ function App() {
     selectedLayer,
     setDocument,
     showBluefyPrompt,
+    showCamera,
     thermalPreviewUrl,
   ]);
 
@@ -353,20 +358,7 @@ function App() {
     const src = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
-      const photo = createPhotoLayer(
-        src,
-        image.naturalWidth,
-        image.naturalHeight,
-        placePhoto(image, "fill"),
-      );
-      setDocument((current) => ({
-        layers: [
-          photo,
-          ...current.layers.filter((layer) => layer.kind !== "photo"),
-        ],
-      }));
-      setSelection(photo.id);
-      setNotice({ kind: "info", message: "Drag or resize the photo to crop it inside the label." });
+      addPhotoSource(src, image.naturalWidth, image.naturalHeight);
     };
     image.onerror = () => {
       URL.revokeObjectURL(src);
@@ -374,6 +366,39 @@ function App() {
     };
     image.src = src;
     event.target.value = "";
+  }
+
+  function addPhotoSource(
+    src: string,
+    naturalWidth: number,
+    naturalHeight: number,
+  ) {
+    const photo = createPhotoLayer(
+      src,
+      naturalWidth,
+      naturalHeight,
+      placePhoto({ naturalWidth, naturalHeight }, "fill"),
+    );
+    setDocument((current) => ({
+      layers: [
+        photo,
+        ...current.layers.filter((layer) => layer.kind !== "photo"),
+      ],
+    }));
+    setSelection(photo.id);
+    setNotice({
+      kind: "info",
+      message: "Drag or resize the photo to crop it inside the label.",
+    });
+  }
+
+  function handleCameraCapture(capture: CameraCapture) {
+    addPhotoSource(
+      capture.src,
+      capture.naturalWidth,
+      capture.naturalHeight,
+    );
+    setShowCamera(false);
   }
 
   function reframePhoto(mode: "fit" | "fill") {
@@ -678,6 +703,13 @@ function App() {
         </div>
       ) : null}
 
+      {showCamera ? (
+        <CameraCaptureModal
+          onCapture={handleCameraCapture}
+          onClose={() => setShowCamera(false)}
+        />
+      ) : null}
+
       <div className="workspace">
         <aside className="panel controls-panel">
           <PanelSection title="Label">
@@ -727,15 +759,13 @@ function App() {
                 Upload photo
                 <input type="file" accept="image/*" onChange={handlePhotoUpload} />
               </label>
-              <label className="upload-button">
+              <button
+                type="button"
+                className="upload-button"
+                onClick={() => setShowCamera(true)}
+              >
                 Take photo
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handlePhotoUpload}
-                />
-              </label>
+              </button>
             </div>
             <div className="button-row">
               <button className="button quiet" onClick={() => reframePhoto("fill")} disabled={!photoLayer}>

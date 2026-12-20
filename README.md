@@ -156,6 +156,7 @@ The main modules are:
 
 - `src/editorModel.ts` — ordered printable layers and layer operations
 - `src/graffiti.ts` — deterministic pen gestures and spray patterns
+- `src/CameraCapture.tsx` — browser camera preview, capture, and stream cleanup
 - `src/LabelCanvas.tsx` — interactive canvas and full-resolution export
 - `src/printer.ts` — rasterization, thermal preview, TSPL, and BLE transport
 - `src/stickerCatalog.ts` — unified licensed sticker-pack lookup
@@ -183,6 +184,8 @@ write pacing, and browser support detection.
 ## Privacy
 
 - Images remain local to the browser.
+- Camera frames are captured locally and camera tracks stop after capture,
+  cancel, or close.
 - No application backend, account, analytics, or upload service is required.
 - The app shell and sticker packs are cached locally for offline use.
 - Bluetooth permission is granted by the browser for a user-selected device.

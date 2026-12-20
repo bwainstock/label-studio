@@ -485,6 +485,7 @@ input[type="checkbox"] {
 }
 
 .upload-button {
+  display: grid;
   place-items: center;
   min-height: 4.4rem;
   padding: 0.8rem;
@@ -507,8 +508,59 @@ input[type="checkbox"] {
 }
 
 .photo-source-grid .upload-button {
+  width: 100%;
   margin-top: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
   text-align: center;
+}
+
+.camera-modal {
+  width: min(calc(100vw - 2.5rem), 46rem);
+  padding: 1.5rem;
+  background: #f7f8ef;
+  border: 1px solid #d5d8ca;
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgba(8, 10, 7, 0.35);
+}
+
+.camera-preview {
+  position: relative;
+  display: grid;
+  min-height: 16rem;
+  margin-top: 1rem;
+  overflow: hidden;
+  background: #11140f;
+  border-radius: 10px;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+}
+
+.camera-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-status {
+  position: absolute;
+  color: #f7f8ef;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.camera-error {
+  margin: 0.85rem 0 0;
+  color: #7b2c26;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.camera-help {
+  margin: 0.75rem 0 0;
+  color: #6f766b;
+  font-size: 0.75rem;
+  line-height: 1.45;
 }
 
 .inline-input {

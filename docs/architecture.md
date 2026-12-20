@@ -10,6 +10,7 @@ selection, or responsive layout.
 | `src/editorModel.ts` | `EditorDocument`, layer constructors, layer operations | Ordered printable objects and immutable document changes |
 | `src/useHistoryState.ts` | `state`, `setState`, `undo`, `redo` | Bounded document history |
 | `src/graffiti.ts` | graffiti brush, gesture, and spray-dot functions | Deterministic pen sampling and spray generation |
+| `src/CameraCapture.tsx` | capture result and close callbacks | Browser camera permission, live preview, frame capture, errors, and track cleanup |
 | `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, graffiti input, selection transforms, snapping, centering, and full-resolution export |
 | `src/stickerCatalog.ts` | sticker lookup and image sources | Unified licensed sticker-pack lookup |
 | `src/stickerPackCatalog.ts` | pack metadata, stable IDs, and image sources | Validates licensed local packs and resolves SHA-versioned same-origin artwork |
