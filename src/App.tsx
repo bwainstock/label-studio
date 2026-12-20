@@ -122,15 +122,25 @@ function offlineCacheTitle(cache: OfflineCacheState): string {
 interface PanelSectionProps {
   title: string;
   meta?: ReactNode;
+  mobileTool?: Exclude<MobileTool, null | "print">;
   children: ReactNode;
 }
 
-function PanelSection({ title, meta, children }: PanelSectionProps) {
+type MobileTool = "setup" | "add" | "layers" | "print" | null;
+
+const MOBILE_TOOL_LABELS: Record<Exclude<MobileTool, null>, string> = {
+  setup: "Label setup",
+  add: "Add to label",
+  layers: "Arrange layers",
+  print: "Print label",
+};
+
+function PanelSection({ title, meta, mobileTool, children }: PanelSectionProps) {
   const [isOpen, setIsOpen] = useState(false);
   const contentId = useId();
 
   return (
-    <section className="panel-section">
+    <section className="panel-section" data-mobile-tool={mobileTool}>
       <button
         type="button"
         className="panel-section-toggle"
@@ -195,6 +205,9 @@ function App() {
   const [threshold, setThreshold] = useState(150);
   const [dither, setDither] = useState(true);
   const [invert, setInvert] = useState(false);
+  const [mobileTool, setMobileTool] = useState<MobileTool>(null);
+  const mobileSheetHeadingRef = useRef<HTMLHeadingElement>(null);
+  const mobileToolTriggerRef = useRef<HTMLButtonElement>(null);
 
   const iosNeedsBluefy = needsBluefy(
     {
@@ -228,6 +241,23 @@ function App() {
     );
     return () => window.clearInterval(timer);
   }, [isPrinting]);
+
+  useEffect(() => {
+    if (!mobileTool) return;
+    mobileSheetHeadingRef.current?.focus();
+  }, [mobileTool]);
+
+  useEffect(() => {
+    if (!mobileTool) return;
+    function closeMobileSheet(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileTool(null);
+        window.requestAnimationFrame(() => mobileToolTriggerRef.current?.focus());
+      }
+    }
+    window.addEventListener("keydown", closeMobileSheet);
+    return () => window.removeEventListener("keydown", closeMobileSheet);
+  }, [mobileTool]);
 
   const preset = LABEL_PRESETS.find((candidate) => candidate.id === presetId)!;
   const mediaDimensions = useMemo(
@@ -768,8 +798,38 @@ function App() {
       ) : null}
 
       <div className="workspace">
-        <aside className="panel controls-panel">
-          <PanelSection title="Label">
+        <aside
+          id="mobile-edit-sheet"
+          className={`panel controls-panel ${mobileTool && mobileTool !== "print" ? "mobile-sheet-open" : ""}`}
+          data-active-tool={mobileTool && mobileTool !== "print" ? mobileTool : undefined}
+          aria-label="Editing tools"
+        >
+          <div className="mobile-sheet-heading">
+            <div>
+              <p className="section-label">Editing tools</p>
+              <h2
+                ref={mobileTool && mobileTool !== "print" ? mobileSheetHeadingRef : undefined}
+                tabIndex={-1}
+              >
+                {mobileTool && mobileTool !== "print"
+                  ? MOBILE_TOOL_LABELS[mobileTool]
+                  : "Editing tools"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="mobile-sheet-close"
+              aria-label="Close editing tools"
+              onClick={() => {
+                setMobileTool(null);
+                window.requestAnimationFrame(() => mobileToolTriggerRef.current?.focus());
+              }}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+
+          <PanelSection title="Label" mobileTool="setup">
             <label>
               Standard size
               <select value={presetId} onChange={(event) => setPresetId(event.target.value)}>
@@ -799,7 +859,11 @@ function App() {
             </p>
           </PanelSection>
 
-          <PanelSection title="Edit history" meta={`${document.layers.length} layers`}>
+          <PanelSection
+            title="Edit history"
+            meta={`${document.layers.length} layers`}
+            mobileTool="setup"
+          >
             <div className="button-row">
               <button
                 className="button quiet shortcut-button"
@@ -822,7 +886,7 @@ function App() {
             </div>
           </PanelSection>
 
-          <PanelSection title="Photo">
+          <PanelSection title="Photo" mobileTool="add">
             <div className="photo-source-grid">
               <label className="upload-button">
                 Upload photo
@@ -847,7 +911,7 @@ function App() {
             <p className="help-text">Drag to move. Use the handles to resize, rotate, and crop.</p>
           </PanelSection>
 
-          <PanelSection title="Text overlay">
+          <PanelSection title="Text overlay" mobileTool="add">
             <div className="inline-input">
               <input
                 value={newText}
@@ -887,7 +951,7 @@ function App() {
             ) : null}
           </PanelSection>
 
-          <PanelSection title="QR code">
+          <PanelSection title="QR code" mobileTool="add">
             <label>
               Link or text
               <textarea
@@ -913,6 +977,7 @@ function App() {
 
           <PanelSection
             title="Graffiti"
+            mobileTool="add"
             meta={
               graffitiEnabled
                 ? "Drawing"
@@ -985,7 +1050,7 @@ function App() {
             </button>
           </PanelSection>
 
-          <PanelSection title="Stickers">
+          <PanelSection title="Stickers" mobileTool="add">
             <label>
               Library
               <select
@@ -1096,7 +1161,7 @@ function App() {
             )}
           </PanelSection>
 
-          <PanelSection title="Layers" meta="Top first">
+          <PanelSection title="Layers" meta="Top first" mobileTool="layers">
             <div className="layer-list">
               {[...document.layers].reverse().map((layer) => (
                 <div
@@ -1131,7 +1196,7 @@ function App() {
             </div>
           </PanelSection>
 
-          <PanelSection title="Selected layer">
+          <PanelSection title="Selected layer" mobileTool="layers">
             <div className="layer-tool-grid">
               <button
                 className="button quiet shortcut-button"
@@ -1231,7 +1296,43 @@ function App() {
           </div>
         </section>
 
-        <aside className="panel print-panel">
+        <aside
+          id="mobile-print-sheet"
+          className={`panel print-panel ${mobileTool === "print" ? "mobile-sheet-open" : ""}`}
+          aria-label="Print tools"
+        >
+          <div className="mobile-sheet-heading">
+            <div>
+              <p className="section-label">Printer</p>
+              <h2 ref={mobileTool === "print" ? mobileSheetHeadingRef : undefined} tabIndex={-1}>
+                Print label
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="mobile-sheet-close"
+              aria-label="Close print tools"
+              onClick={() => {
+                setMobileTool(null);
+                window.requestAnimationFrame(() => mobileToolTriggerRef.current?.focus());
+              }}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <div className="mobile-printer-status">
+            <span className={`connection-pill ${connection ? "connected" : ""}`}>
+              <span className="status-dot" />
+              {connection ? connection.device.name : "No printer"}
+            </span>
+            <button
+              className="button secondary"
+              onClick={handleDiscover}
+              disabled={isConnecting}
+            >
+              {isConnecting ? "Searching..." : connection ? "Change" : "Connect"}
+            </button>
+          </div>
           <PanelSection title="Thermal output">
             <label>
               Darkness
@@ -1316,6 +1417,89 @@ function App() {
           {notice ? <div className={`notice ${notice.kind}`}>{notice.message}</div> : null}
         </aside>
       </div>
+
+      <nav className="mobile-toolbar" aria-label="Label editing tools">
+        <button
+          type="button"
+          className={!mobileTool ? "active" : ""}
+          aria-pressed={!mobileTool}
+          onClick={() => setMobileTool(null)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 8V5h3M16 5h3v3M19 16v3h-3M8 19H5v-3" />
+            <rect x="7.5" y="8.5" width="9" height="7" rx="1" />
+          </svg>
+          <span>Canvas</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "setup" ? "active" : ""}
+          aria-pressed={mobileTool === "setup"}
+          aria-controls="mobile-edit-sheet"
+          aria-expanded={mobileTool === "setup"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("setup");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+            <circle cx="16" cy="7" r="2" />
+            <circle cx="8" cy="17" r="2" />
+          </svg>
+          <span>Setup</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "add" ? "active" : ""}
+          aria-pressed={mobileTool === "add"}
+          aria-controls="mobile-edit-sheet"
+          aria-expanded={mobileTool === "add"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("add");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Add</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "layers" ? "active" : ""}
+          aria-pressed={mobileTool === "layers"}
+          aria-controls="mobile-edit-sheet"
+          aria-expanded={mobileTool === "layers"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("layers");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 4 8 4-8 4-8-4 8-4Z" />
+            <path d="m4 12 8 4 8-4M4 16l8 4 8-4" />
+          </svg>
+          <span>Layers</span>
+        </button>
+        <button
+          type="button"
+          className={mobileTool === "print" ? "active" : ""}
+          aria-pressed={mobileTool === "print"}
+          aria-controls="mobile-print-sheet"
+          aria-expanded={mobileTool === "print"}
+          onClick={(event) => {
+            mobileToolTriggerRef.current = event.currentTarget;
+            setMobileTool("print");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
+            <path d="M7 14h10v6H7z" />
+          </svg>
+          <span>Print</span>
+        </button>
+      </nav>
     </main>
   );
 }
