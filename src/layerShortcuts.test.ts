@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { layerShortcutFor } from "./layerShortcuts";
+import {
+  historyShortcutFor,
+  layerShortcutFor,
+} from "./layerShortcuts";
 
 const key = (
   code: string,
@@ -41,6 +44,16 @@ describe("layer shortcuts", () => {
     );
     expect(
       layerShortcutFor(key("Backspace", { key: "Backspace", metaKey: true })),
+    ).toBeNull();
+  });
+
+  it("maps editor undo and redo on Meta or Control", () => {
+    expect(historyShortcutFor(key("KeyZ", { ctrlKey: true }))).toBe("undo");
+    expect(
+      historyShortcutFor(key("KeyZ", { metaKey: true, shiftKey: true })),
+    ).toBe("redo");
+    expect(
+      historyShortcutFor(key("KeyZ", { ctrlKey: true, altKey: true })),
     ).toBeNull();
   });
 });
