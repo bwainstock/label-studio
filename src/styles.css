@@ -124,19 +124,6 @@ button.offline-cache-pill {
   background: #dc7065;
 }
 
-.connection-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 8.5rem;
-  padding: 0.55rem 0.8rem;
-  color: #c6c8bd;
-  background: #292c25;
-  border: 1px solid #40443a;
-  border-radius: 999px;
-  font-size: 0.78rem;
-}
-
 .status-dot {
   width: 0.55rem;
   height: 0.55rem;
@@ -144,9 +131,35 @@ button.offline-cache-pill {
   border-radius: 50%;
 }
 
-.connection-pill.connected .status-dot {
+.status-dot.connected {
   background: #b9d765;
   box-shadow: 0 0 0 4px rgba(185, 215, 101, 0.12);
+}
+
+.topbar-print-button {
+  display: flex;
+  min-width: 11rem;
+  min-height: 3.2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.65rem 0.5rem 1rem;
+  color: #171913;
+  background: #b9d765;
+  border-color: #b9d765;
+  font-size: 1rem;
+}
+
+.topbar-print-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.55rem;
+  color: #46512d;
+  background: rgba(255, 255, 255, 0.42);
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 750;
 }
 
 .browser-warning {
@@ -183,24 +196,12 @@ button.offline-cache-pill {
 }
 
 .bluefy-modal h2,
-.thermal-preview-modal h2 {
+.print-workflow h2 {
   margin: 0.35rem 0 0.8rem;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.8rem;
   font-weight: 500;
   letter-spacing: -0.025em;
-}
-
-.thermal-preview-modal {
-  display: grid;
-  width: min(94vw, 58rem);
-  max-height: 92vh;
-  padding: 1.25rem;
-  overflow: hidden;
-  background: #f7f8ef;
-  border: 1px solid #d5d8ca;
-  border-radius: 14px;
-  box-shadow: 0 30px 90px rgba(11, 13, 9, 0.35);
 }
 
 .modal-heading {
@@ -237,12 +238,6 @@ button.offline-cache-pill {
   box-shadow: 0 8px 30px rgba(22, 25, 18, 0.18);
 }
 
-.thermal-preview-modal > p {
-  margin: 0.8rem 0 0;
-  color: #70766b;
-  font-size: 0.76rem;
-}
-
 .bluefy-modal > p:not(.section-label),
 .bluefy-modal li {
   color: #555b50;
@@ -269,7 +264,7 @@ button.offline-cache-pill {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(245px, 285px) minmax(420px, 1fr) minmax(245px, 285px);
+  grid-template-columns: minmax(245px, 285px) minmax(420px, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 1px;
   min-height: 0;
@@ -875,6 +870,167 @@ input[type="checkbox"] {
   gap: 0.55rem;
 }
 
+.print-workflow-backdrop {
+  padding: 2rem;
+}
+
+.print-workflow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 0.75fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(96vw, 72rem);
+  max-height: 92dvh;
+  overflow: hidden;
+  background: #f7f8ef;
+  border: 1px solid #d5d8ca;
+  border-radius: 14px;
+  box-shadow: 0 30px 90px rgba(11, 13, 9, 0.35);
+}
+
+.print-workflow-heading {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  border-bottom: 1px solid #d5d8ca;
+}
+
+.print-workflow-heading h2 {
+  margin-bottom: 0;
+}
+
+.print-workflow-preview {
+  min-width: 0;
+  min-height: 0;
+  padding: 1.25rem;
+  overflow: hidden;
+  background: #e7e9df;
+  border-right: 1px solid #d5d8ca;
+}
+
+.print-preview-heading,
+.print-settings-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.print-preview-heading h3,
+.print-settings-heading h3,
+.print-readiness h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.print-preview-heading p,
+.print-readiness p {
+  margin: 0.25rem 0 0;
+  color: #6f766a;
+  font-size: 0.73rem;
+  line-height: 1.4;
+}
+
+.print-workflow-preview .thermal-preview-image {
+  height: calc(100% - 3.4rem);
+  min-height: 15rem;
+  max-height: none;
+}
+
+.print-workflow-preview .thermal-preview-image img {
+  max-height: 100%;
+}
+
+.print-workflow-controls {
+  min-height: 0;
+  padding: 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.print-readiness {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  background: #eef0e7;
+  border-left: 4px solid #83877b;
+}
+
+.print-readiness.ready {
+  background: #e5f0e2;
+  border-left-color: #2f6d4f;
+}
+
+.print-readiness.browser-blocked {
+  background: #fff0cf;
+  border-left-color: #b17a23;
+}
+
+.print-readiness.printing {
+  background: #e4edf2;
+  border-left-color: #527b91;
+}
+
+.print-readiness-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-top: 0.15rem;
+  background: #83877b;
+  border-radius: 50%;
+}
+
+.print-readiness.ready .print-readiness-dot {
+  background: #2f6d4f;
+  box-shadow: 0 0 0 4px rgba(47, 109, 79, 0.12);
+}
+
+.print-readiness.browser-blocked .print-readiness-dot {
+  background: #b17a23;
+}
+
+.print-next-action {
+  display: grid;
+  width: 100%;
+  margin-top: 0.65rem;
+  text-decoration: none;
+  place-items: center;
+}
+
+.print-blocked-action,
+.print-disabled-help {
+  margin: 0.55rem 0 0;
+  color: #7a5418;
+  font-size: 0.73rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.print-settings {
+  padding-top: 1.1rem;
+  margin-top: 1.1rem;
+  border-top: 1px solid #d9dbcf;
+}
+
+.print-settings-heading span {
+  color: #777e72;
+  font-size: 0.7rem;
+  text-transform: capitalize;
+}
+
+.print-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.print-disabled-help {
+  color: #777e72;
+  text-align: center;
+}
+
 .print-button {
   width: 100%;
   min-height: 3.25rem;
@@ -934,7 +1090,7 @@ input[type="checkbox"] {
 @media (max-width: 1080px) {
   .workspace {
     grid-template-columns: minmax(230px, 270px) 1fr;
-    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .controls-panel {
@@ -944,12 +1100,7 @@ input[type="checkbox"] {
 
   .canvas-column {
     grid-column: 2;
-    grid-row: 1 / -1;
-  }
-
-  .print-panel {
-    grid-column: 1;
-    grid-row: 2;
+    grid-row: 1;
   }
 }
 
@@ -1101,6 +1252,10 @@ input[type="checkbox"] {
     flex-direction: column;
   }
 
+  .topbar-print-button {
+    width: 100%;
+  }
+
   .workspace {
     display: flex;
     min-height: 0;
@@ -1145,8 +1300,34 @@ input[type="checkbox"] {
     place-items: center;
   }
 
-  .print-panel {
-    display: block;
+  .print-workflow-backdrop {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  .print-workflow {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    width: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .print-workflow-preview {
+    min-height: 18rem;
+    border-right: 0;
+    border-bottom: 1px solid #d5d8ca;
+  }
+
+  .print-workflow-preview .thermal-preview-image {
+    height: 14rem;
+    min-height: 14rem;
+  }
+
+  .print-workflow-controls {
+    overflow: visible;
   }
 
   .modal-actions,

@@ -59,6 +59,7 @@ import {
   printCanvas,
   PrinterConnection,
 } from "./printer";
+import { getPrintWorkflowState } from "./printWorkflow";
 import { getSticker } from "./stickerCatalog";
 import {
   STICKER_PACK_CATALOG,
@@ -184,6 +185,7 @@ function App() {
     total: 0,
   });
   const [thermalPreviewUrl, setThermalPreviewUrl] = useState<string | null>(null);
+  const [printWorkflowOpen, setPrintWorkflowOpen] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [connection, setConnection] = useState<PrinterConnection | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -290,7 +292,7 @@ function App() {
   }, [graffitiEnabled, graffitiLayer]);
 
   useEffect(() => {
-    if (thermalPreviewUrl || showBluefyPrompt || showCamera) return;
+    if (printWorkflowOpen || showBluefyPrompt || showCamera) return;
 
     function handleHistoryShortcut(event: KeyboardEvent) {
       if (isEditableTarget(event.target)) return;
@@ -303,7 +305,7 @@ function App() {
 
     window.addEventListener("keydown", handleHistoryShortcut);
     return () => window.removeEventListener("keydown", handleHistoryShortcut);
-  }, [redo, showBluefyPrompt, showCamera, thermalPreviewUrl, undo]);
+  }, [printWorkflowOpen, redo, showBluefyPrompt, showCamera, undo]);
 
   useEffect(() => {
     setDocument((current) => {
@@ -339,7 +341,7 @@ function App() {
   }, [setDocument, stageHeight, stageWidth]);
 
   useEffect(() => {
-    if (!selection || thermalPreviewUrl || showBluefyPrompt || showCamera) return;
+    if (!selection || printWorkflowOpen || showBluefyPrompt || showCamera) return;
     const selectedId = selection;
 
     function handleLayerShortcut(event: KeyboardEvent) {
@@ -384,7 +386,7 @@ function App() {
     setDocument,
     showBluefyPrompt,
     showCamera,
-    thermalPreviewUrl,
+    printWorkflowOpen,
   ]);
 
   function placePhoto(
@@ -605,7 +607,7 @@ function App() {
     return canvas;
   }
 
-  function handleThermalPreview() {
+  function updateThermalPreview() {
     try {
       const preview = createThermalPreviewCanvas(exportPrintCanvas(), {
         threshold,
@@ -619,6 +621,11 @@ function App() {
         message: error instanceof Error ? error.message : "Could not create the preview.",
       });
     }
+  }
+
+  function openPrintWorkflow() {
+    setPrintWorkflowOpen(true);
+    setNotice(null);
   }
 
   async function handlePrint() {
@@ -660,6 +667,23 @@ function App() {
     return layerDisplayName(layer);
   }
 
+  const webBluetoothSupported = isWebBluetoothSupported();
+  const printWorkflowState = getPrintWorkflowState({
+    connectedPrinterName: connection
+      ? connection.device.name ?? "PL70e-BT"
+      : null,
+    isConnecting,
+    isPrinting,
+    webBluetoothSupported,
+    iosNeedsBluefy,
+  });
+
+  useEffect(() => {
+    if (!printWorkflowOpen) return;
+    const frame = window.requestAnimationFrame(updateThermalPreview);
+    return () => window.cancelAnimationFrame(frame);
+  }, [dither, invert, printWorkflowOpen, threshold]);
+
   return (
     <main>
       <header className="topbar">
@@ -687,12 +711,12 @@ function App() {
               {offlineCacheLabel(offlineCache)}
             </span>
           )}
-          <span className={`connection-pill ${connection ? "connected" : ""}`}>
-            <span className="status-dot" />
-            {connection ? connection.device.name : "No printer"}
-          </span>
-          <button className="button secondary" onClick={handleDiscover} disabled={isConnecting}>
-            {isConnecting ? "Searching..." : connection ? "Change printer" : "Discover printer"}
+          <button className="button topbar-print-button" onClick={openPrintWorkflow}>
+            <span>Print</span>
+            <span className="topbar-print-status">
+              <span className={`status-dot ${connection ? "connected" : ""}`} />
+              {connection ? connection.device.name ?? "PL70e-BT" : "Printer setup"}
+            </span>
           </button>
         </div>
       </header>
@@ -705,7 +729,7 @@ function App() {
           </a>
           . Install it, then open this site inside Bluefy.
         </div>
-      ) : !isWebBluetoothSupported() ? (
+      ) : !webBluetoothSupported ? (
         <div className="browser-warning">
           Web Bluetooth is unavailable in this browser. Open this page in Chrome or Edge.
         </div>
@@ -737,25 +761,182 @@ function App() {
         </div>
       ) : null}
 
-      {thermalPreviewUrl ? (
-        <div className="modal-backdrop">
-          <section className="thermal-preview-modal" role="dialog" aria-modal="true">
-            <div className="modal-heading">
+      {printWorkflowOpen ? (
+        <div className="modal-backdrop print-workflow-backdrop">
+          <section
+            className="print-workflow"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="print-workflow-title"
+          >
+            <div className="print-workflow-heading">
               <div>
-                <p className="section-label">Exact print bitmap</p>
-                <h2>Thermal preview</h2>
+                <p className="section-label">Print workflow</p>
+                <h2 id="print-workflow-title">Ready the label</h2>
               </div>
-              <button className="button quiet" onClick={() => setThermalPreviewUrl(null)}>
+              <button
+                className="button quiet"
+                onClick={() => setPrintWorkflowOpen(false)}
+                disabled={isPrinting}
+              >
                 Close
               </button>
             </div>
-            <div className="thermal-preview-image">
-              <img src={thermalPreviewUrl} alt="Black and white thermal print preview" />
+
+            <div className="print-workflow-preview">
+              <div className="print-preview-heading">
+                <div>
+                  <h3>Thermal preview</h3>
+                  <p>Exact black-and-white bitmap sent to the printer.</p>
+                </div>
+                <button className="button quiet compact" onClick={updateThermalPreview}>
+                  Refresh
+                </button>
+              </div>
+              <div className="thermal-preview-image">
+                {thermalPreviewUrl ? (
+                  <img src={thermalPreviewUrl} alt="Black and white thermal print preview" />
+                ) : (
+                  <p>Preparing preview…</p>
+                )}
+              </div>
             </div>
-            <p>
-              This preview uses the current threshold, dithering, inversion, orientation, and
-              physical label size.
-            </p>
+
+            <div className="print-workflow-controls">
+              <div className={`print-readiness ${printWorkflowState.kind}`} aria-live="polite">
+                <span className="print-readiness-dot" aria-hidden="true" />
+                <div>
+                  <h3>{printWorkflowState.title}</h3>
+                  <p>{printWorkflowState.detail}</p>
+                </div>
+              </div>
+
+              {printWorkflowState.action === "install-bluefy" ? (
+                <a
+                  className="button primary print-next-action"
+                  href={BLUEFY_APP_STORE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Install Bluefy
+                </a>
+              ) : printWorkflowState.action === "change-browser" ? (
+                <p className="print-blocked-action">
+                  Next: copy this page address and open it in Chrome or Edge.
+                </p>
+              ) : (
+                <button
+                  className="button print-next-action"
+                  onClick={handleDiscover}
+                  disabled={isConnecting || isPrinting}
+                >
+                  {isConnecting
+                    ? "Waiting for Bluetooth…"
+                    : connection
+                      ? "Change printer"
+                      : "Connect printer"}
+                </button>
+              )}
+
+              <div className="print-settings">
+                <div className="print-settings-heading">
+                  <h3>Print settings</h3>
+                  <span>{preset.name} · {orientation}</span>
+                </div>
+                <label>
+                  Darkness
+                  <div className="range-value">
+                    <input
+                      type="range"
+                      min="1"
+                      max="15"
+                      value={density}
+                      onChange={(event) => setDensity(Number(event.target.value))}
+                    />
+                    <span>{density}</span>
+                  </div>
+                </label>
+                <label>
+                  Black threshold
+                  <div className="range-value">
+                    <input
+                      type="range"
+                      min="40"
+                      max="230"
+                      value={threshold}
+                      onChange={(event) => setThreshold(Number(event.target.value))}
+                    />
+                    <span>{threshold}</span>
+                  </div>
+                </label>
+                <div className="print-checks">
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={dither}
+                      onChange={(event) => setDither(event.target.checked)}
+                    />
+                    Photo dithering
+                  </label>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={invert}
+                      onChange={(event) => setInvert(event.target.checked)}
+                    />
+                    Invert
+                  </label>
+                </div>
+                <label>
+                  Copies
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    value={copies}
+                    onChange={(event) => {
+                      const nextCopies = Number(event.target.value);
+                      setCopies(
+                        Number.isFinite(nextCopies)
+                          ? Math.min(99, Math.max(1, nextCopies))
+                          : 1,
+                      );
+                    }}
+                  />
+                </label>
+              </div>
+
+              {notice ? <div className={`notice ${notice.kind}`}>{notice.message}</div> : null}
+
+              <button
+                className="button print-button"
+                onClick={handlePrint}
+                disabled={printWorkflowState.action !== "print"}
+                aria-describedby={
+                  printWorkflowState.action === "print" ? undefined : "print-disabled-help"
+                }
+              >
+                {isPrinting ? (
+                  <>
+                    <span className="print-ascii" aria-hidden="true">
+                      {PRINT_ANIMATION_FRAMES[printAnimationFrame]}
+                    </span>
+                    <span className="sr-only">Sending label to the printer</span>
+                  </>
+                ) : (
+                  `Print ${copies === 1 ? "label" : `${copies} copies`}`
+                )}
+              </button>
+              {printWorkflowState.action !== "print" ? (
+                <p id="print-disabled-help" className="print-disabled-help">
+                  Complete the action above to enable printing.
+                </p>
+              ) : null}
+              <p className="privacy-note">
+                Photos stay in this browser. Print data travels directly to the printer over
+                Bluetooth.
+              </p>
+            </div>
           </section>
         </div>
       ) : null}
@@ -1231,90 +1412,6 @@ function App() {
           </div>
         </section>
 
-        <aside className="panel print-panel">
-          <PanelSection title="Thermal output">
-            <label>
-              Darkness
-              <div className="range-value">
-                <input
-                  type="range"
-                  min="1"
-                  max="15"
-                  value={density}
-                  onChange={(event) => setDensity(Number(event.target.value))}
-                />
-                <span>{density}</span>
-              </div>
-            </label>
-            <label>
-              Black threshold
-              <div className="range-value">
-                <input
-                  type="range"
-                  min="40"
-                  max="230"
-                  value={threshold}
-                  onChange={(event) => setThreshold(Number(event.target.value))}
-                />
-                <span>{threshold}</span>
-              </div>
-            </label>
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={dither}
-                onChange={(event) => setDither(event.target.checked)}
-              />
-              Photo dithering
-            </label>
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={invert}
-                onChange={(event) => setInvert(event.target.checked)}
-              />
-              Invert black and white
-            </label>
-            <button className="button preview-button" onClick={handleThermalPreview}>
-              Thermal preview
-            </button>
-          </PanelSection>
-
-          <PanelSection title="Print">
-            <label>
-              Copies
-              <input
-                type="number"
-                min="1"
-                max="99"
-                value={copies}
-                onChange={(event) => setCopies(Math.max(1, Number(event.target.value)))}
-              />
-            </label>
-            <button
-              className="button print-button"
-              onClick={handlePrint}
-              disabled={!connection || isPrinting}
-            >
-              {isPrinting ? (
-                <>
-                  <span className="print-ascii" aria-hidden="true">
-                    {PRINT_ANIMATION_FRAMES[printAnimationFrame]}
-                  </span>
-                  <span className="sr-only">Sending label to the printer</span>
-                </>
-              ) : (
-                "Print label"
-              )}
-            </button>
-            <p className="privacy-note">
-              Photos stay in this browser. Print data travels directly to the printer over
-              Bluetooth.
-            </p>
-          </PanelSection>
-
-          {notice ? <div className={`notice ${notice.kind}`}>{notice.message}</div> : null}
-        </aside>
       </div>
     </main>
   );
