@@ -19,4 +19,20 @@ describe("sticker catalog", () => {
       naturalHeight: asset.height,
     });
   });
+
+  it("resolves authorized Open Stickers artwork", () => {
+    const asset = STICKER_PACK_CATALOG.assets.find(
+      (candidate) => candidate.packId === "open-stickers",
+    );
+    expect(asset).toBeDefined();
+    if (!asset) return;
+
+    expect(getSticker(stickerPackStickerId(asset))).toEqual({
+      id: stickerPackStickerId(asset),
+      name: asset.name,
+      imageSource: stickerPackAssetSource(asset),
+      naturalWidth: asset.width,
+      naturalHeight: asset.height,
+    });
+  });
 });

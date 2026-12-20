@@ -11,6 +11,7 @@
     "deploy:prebuilt": "cf deploy dist",
     "deploy:preview": "npm test && npm run build && cf previews deploy dist",
     "sync:nelko-assets": "node scripts/sync-nelko-assets.mjs",
+    "sync:open-stickers-assets": "node scripts/sync-open-stickers-assets.mjs && npm run catalog:sticker-packs",
     "test": "vitest run",
     "preview": "vite preview"
   },

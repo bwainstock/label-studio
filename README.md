@@ -55,7 +55,7 @@ Use your terminal to complete this workflow:
 
 - Direct PL70e-BT discovery and printing through Web Bluetooth
 - Text, photo, QR-code, and sticker layers
-- Categorized original, Open Peeps, and Nelko sticker libraries
+- Categorized original, Open Peeps, Open Stickers, and Nelko libraries
 - Move, resize, rotate, crop, duplicate, reorder, lock, hide, and center layers
 - Undo and redo
 - Standard thermal-label sizes with portrait and landscape composition
@@ -101,11 +101,18 @@ public catalog with:
 npm run sync:nelko-assets
 ```
 
-The checked-in Open Peeps SVG metadata can be rebuilt after changing
+The checked-in sticker-pack metadata can be rebuilt after changing
 `public/sticker-packs/` with:
 
 ```bash
 npm run catalog:sticker-packs
+```
+
+The authorized Craftwork Open Stickers pack can be refreshed from its official
+SVG endpoints with:
+
+```bash
+npm run sync:open-stickers-assets
 ```
 
 ## Production build
@@ -160,7 +167,7 @@ The main modules are:
 - `src/nelkoMaterialCatalog.ts` — local Nelko material catalog loading
 - `src/offlineCache.ts` — resumable offline preparation and progress
 - `public/service-worker.js` — offline request handling
-- `public/sticker-packs/` — Open Peeps SVG artwork and source notes
+- `public/sticker-packs/` — licensed SVG artwork and source notes
 - `public/nelko-materials/` — same-origin Nelko PNG/SVG artwork and metadata
 
 ## Testing
