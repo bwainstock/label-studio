@@ -84,8 +84,8 @@ export function getPrintWorkflowState({
   if (!connectedPrinterName) {
     return {
       kind: "disconnected",
-      title: "Connect a printer to continue",
-      detail: "Turn on the PL70e-BT and disconnect it from other phones or computers.",
+      title: "Preview ready — printer disconnected",
+      detail: "Review the thermal preview now. Connect a printer only when you are ready to print.",
       action: "connect",
     };
   }

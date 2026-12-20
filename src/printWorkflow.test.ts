@@ -10,9 +10,11 @@ const baseInput = {
 };
 
 describe("getPrintWorkflowState", () => {
-  it("directs a disconnected user to connect", () => {
-    expect(getPrintWorkflowState(baseInput)).toMatchObject({
+  it("keeps the preview available while directing a disconnected user to connect", () => {
+    expect(getPrintWorkflowState(baseInput)).toEqual({
       kind: "disconnected",
+      title: "Preview ready — printer disconnected",
+      detail: "Review the thermal preview now. Connect a printer only when you are ready to print.",
       action: "connect",
     });
   });
