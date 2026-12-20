@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cameraErrorMessage,
+  cameraPreviewAspectRatio,
   createCameraConstraints,
 } from "./CameraCapture";
 
@@ -12,6 +13,13 @@ describe("camera selection", () => {
     expect(createCameraConstraints("environment").video).toMatchObject({
       facingMode: { ideal: "environment" },
     });
+  });
+});
+
+describe("camera preview", () => {
+  it("uses the live stream dimensions so portrait photos are fully visible", () => {
+    expect(cameraPreviewAspectRatio(1080, 1920)).toBe("1080 / 1920");
+    expect(cameraPreviewAspectRatio(0, 0)).toBe("4 / 3");
   });
 });
 
