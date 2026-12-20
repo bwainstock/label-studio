@@ -3,6 +3,7 @@ import {
   appendGraffitiGesture,
   clearGraffitiLayer,
   createGraffitiLayer,
+  createLabelFrameLayer,
   createQrLayer,
   createStickerLayer,
   createTextLayer,
@@ -54,6 +55,24 @@ describe("editor document operations", () => {
 
     expect(sticker.width).toBe(92);
     expect(sticker.height).toBe(46);
+  });
+
+  it("creates a frame sticker that covers the complete label", () => {
+    const frame = createLabelFrameLayer(
+      "pack:game-boy-camera-frames:normal-frame-01",
+      406.4,
+      609.6,
+    );
+
+    expect(frame).toMatchObject({
+      kind: "sticker",
+      x: 0,
+      y: 0,
+      width: 406.4,
+      height: 609.6,
+      scaleX: 1,
+      scaleY: 1,
+    });
   });
 
   it("appends and clears graffiti gestures immutably", () => {

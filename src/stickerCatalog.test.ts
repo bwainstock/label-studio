@@ -35,4 +35,18 @@ describe("sticker catalog", () => {
       naturalHeight: asset.height,
     });
   });
+
+  it("marks Game Boy Camera artwork as a label frame", () => {
+    const asset = STICKER_PACK_CATALOG.assets.find(
+      (candidate) => candidate.packId === "game-boy-camera-frames",
+    );
+    expect(asset).toBeDefined();
+    if (!asset) return;
+
+    expect(getSticker(stickerPackStickerId(asset))).toMatchObject({
+      naturalWidth: 160,
+      naturalHeight: 144,
+      frameInset: 16,
+    });
+  });
 });

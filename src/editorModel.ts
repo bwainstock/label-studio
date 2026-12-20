@@ -111,6 +111,22 @@ export function createStickerLayer(
   };
 }
 
+export function createLabelFrameLayer(
+  stickerId: string,
+  width: number,
+  height: number,
+): StickerLayer {
+  return {
+    ...baseLayer(),
+    kind: "sticker",
+    stickerId,
+    x: 0,
+    y: 0,
+    width,
+    height,
+  };
+}
+
 export function createGraffitiLayer(): GraffitiLayer {
   return {
     ...baseLayer(),

@@ -10,7 +10,7 @@ selection, or responsive layout.
 | `src/editorModel.ts` | `EditorDocument`, layer constructors, layer operations | Ordered printable objects and immutable document changes |
 | `src/useHistoryState.ts` | `state`, `setState`, `undo`, `redo` | Bounded document history |
 | `src/graffiti.ts` | graffiti brush, gesture, and spray-dot functions | Deterministic pen sampling and spray generation |
-| `src/CameraCapture.tsx` | capture result and close callbacks | Browser camera permission, live preview, frame capture, errors, and track cleanup |
+| `src/frameLayout.ts` | `createFrameSlices` | Fits transparent-center frame stickers by uniformly scaling corners and tiling edges |
 | `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, graffiti input, selection transforms, snapping, centering, and full-resolution export |
 | `src/stickerCatalog.ts` | sticker lookup and image sources | Unified licensed sticker-pack lookup |
 | `src/stickerPackCatalog.ts` | pack metadata, stable IDs, and image sources | Validates licensed local packs and resolves SHA-versioned same-origin artwork |
@@ -49,8 +49,8 @@ remain independent from screen size.
 ## Stickers
 
 Stickers are local assets designed for monochrome thermal output. The Open
-Peeps and Open Stickers packs are stored in `public/sticker-packs` with source
-and license metadata.
+Peeps, Open Stickers, and Game Boy Camera Frames packs are stored in
+`public/sticker-packs` with source and license metadata.
 
 The picker requires a category before showing artwork, and large categories
 are paginated so only a bounded set of images is mounted.
@@ -59,6 +59,12 @@ Prefer simple silhouettes and thick strokes that survive 203-DPI printing.
 Sticker layers preserve the source aspect ratio when first placed. Keep vector
 art as SVG when it is already transparent and monochrome; the print pipeline
 performs the final luminance and threshold or dither conversion.
+
+Frame stickers additionally declare a uniform source inset. They start at the
+label bounds, keep the center transparent, scale every source pixel uniformly,
+keep each complete edge centered once, and tile only its outer bands to fill
+the destination aspect ratio. Changing label size or orientation refits frame
+stickers to the full design.
 
 ## Graffiti
 

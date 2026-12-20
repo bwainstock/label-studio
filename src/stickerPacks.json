@@ -52,6 +52,20 @@
           "name": "Shapes"
         }
       ]
+    },
+    {
+      "id": "game-boy-camera-frames",
+      "name": "Game Boy Camera Frames",
+      "creator": "Nintendo",
+      "sourceUrl": "https://www.spriters-resource.com/game_boy_gbc/gameboycamera/asset/126906/",
+      "licenseName": "Used with permission",
+      "licenseUrl": "/sticker-packs/game-boy-camera-frames/SOURCE.md",
+      "categories": [
+        {
+          "id": "normal",
+          "name": "Normal frames"
+        }
+      ]
     }
   ],
   "assets": [
@@ -3013,6 +3027,258 @@
       "file": "open-stickers/shapes/shape-20.svg",
       "bytes": 1575,
       "sha256": "ca27c054e95b354ea57d9e1bd29c367aced7f256ee5a1a4ed139a181547fc170"
+    },
+    {
+      "id": "normal-frame-01",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 1",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-01.png",
+      "bytes": 1356,
+      "sha256": "cce082a20b3ea2b4ad3ad93c7d6ba3abd9b62fa1cc11d022331108cfc5d99933",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-02",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 2",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-02.png",
+      "bytes": 934,
+      "sha256": "701b47837881c80aebd9652da711074b10e0609ec1a408391f6d332ad59ac6bd",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-03",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 3",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-03.png",
+      "bytes": 2382,
+      "sha256": "d6a682929a2a33945d04840d936fd0747efd23b2064a8c082184c36e3206278f",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-04",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 4",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-04.png",
+      "bytes": 1782,
+      "sha256": "4f7b0d0f9dfa22be90bae0ed1a02f43bedcece3cec0faa6538f65b41a0d32440",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-05",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 5",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-05.png",
+      "bytes": 688,
+      "sha256": "cd385c189aafe78e8c99db611766e839a32ef259d3b9468bc39ae3d8c6be6ed5",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-06",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 6",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-06.png",
+      "bytes": 1839,
+      "sha256": "f27af4434ae812f7c8cfd0b4ae20fb9938dc408e1658f871108e08855f4d3b9d",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-07",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 7",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-07.png",
+      "bytes": 686,
+      "sha256": "05f4f245cb11e8beb58a00ca1872bccafcabb3cb247d39323a1a779ec78270ff",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-08",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 8",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-08.png",
+      "bytes": 2965,
+      "sha256": "d76eb634075f5cbe30a10f6943e8d098b84b3a49e13972d6657966459b026025",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-09",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 9",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-09.png",
+      "bytes": 1124,
+      "sha256": "4a5dea72aa555a36758008c46c411310b6894308a434610de0f85904b8d404d5",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-10",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 10",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-10.png",
+      "bytes": 3492,
+      "sha256": "47376324f8bfaebf56de91ade7eac18e140c9cd137c859488fb2f95ddb05d90b",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-11",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 11",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-11.png",
+      "bytes": 833,
+      "sha256": "7e897a83eff4cc437f93453a23b25402cbe0d826ebb55afbd98b63a8d7011f03",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-12",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 12",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-12.png",
+      "bytes": 770,
+      "sha256": "fc4676343d000f62e5abdcb0d03c0f263a2846b5bb585a8738e095442630ef5b",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-13",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 13",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-13.png",
+      "bytes": 367,
+      "sha256": "f14e5ca00648750fcd861a8bffb9772a2a2d5f2002e5df6f77fd5816ed622667",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-14",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 14",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-14.png",
+      "bytes": 371,
+      "sha256": "7a18be57a511c8015151c518068195676807181c5cc3baca874fc203a64bffc9",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-15",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 15",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-15.png",
+      "bytes": 866,
+      "sha256": "4f8a6db3ed34486519f721d35bc44c54ae7ae99d60bc867e22e516b78bd91e2b",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-16",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 16",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-16.png",
+      "bytes": 1639,
+      "sha256": "1a4ab8cc1c61520a927b0e6098f4fe341d2da76af0fb44dd3f54a9c97c2a1a3a",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-17",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 17",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-17.png",
+      "bytes": 902,
+      "sha256": "064331b93c4d20a890e4b74d082fe25647310bcc7fa2cccecd2cab9c90d733a4",
+      "frame": {
+        "inset": 16
+      }
+    },
+    {
+      "id": "normal-frame-18",
+      "packId": "game-boy-camera-frames",
+      "categoryId": "normal",
+      "name": "Frame 18",
+      "width": 160,
+      "height": 144,
+      "file": "game-boy-camera-frames/normal/frame-18.png",
+      "bytes": 3626,
+      "sha256": "328f08483fb57d6fe11d1df229f07d54c434608e15e38688ac2bebef0b6bd4ce",
+      "frame": {
+        "inset": 16
+      }
     }
   ]
 }

@@ -39,6 +39,17 @@ const openStickers = {
   ],
 };
 
+const gameBoyCameraFrames = {
+  id: "game-boy-camera-frames",
+  name: "Game Boy Camera Frames",
+  creator: "Nintendo",
+  sourceUrl:
+    "https://www.spriters-resource.com/game_boy_gbc/gameboycamera/asset/126906/",
+  licenseName: "Used with permission",
+  licenseUrl: "/sticker-packs/game-boy-camera-frames/SOURCE.md",
+  categories: [{ id: "normal", name: "Normal frames" }],
+};
+
 const packDefinitions = [
   {
     pack: openPeeps,
@@ -74,13 +85,25 @@ const packDefinitions = [
       return `${singular} ${number}`;
     },
   },
+  {
+    pack: gameBoyCameraFrames,
+    expectedAssets: 18,
+    frame: { inset: 16 },
+    assetName(categoryId, basename) {
+      const number = basename.match(/^frame-(\d+)$/)?.[1];
+      if (categoryId !== "normal" || !number) {
+        throw new Error(`Could not name ${categoryId}/${basename}.`);
+      }
+      return `Frame ${Number(number)}`;
+    },
+  },
 ];
 
 function sha256(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
 }
 
-function dimensions(svg, file) {
+function svgDimensions(svg, file) {
   const match = svg.match(/\bviewBox="([^"]+)"/);
   if (!match) throw new Error(`${file} has no SVG viewBox.`);
 
@@ -97,6 +120,34 @@ function dimensions(svg, file) {
   return { width, height };
 }
 
+function pngDimensions(contents, file) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (
+    contents.length < 24 ||
+    !contents.subarray(0, signature.length).equals(signature) ||
+    contents.toString("ascii", 12, 16) !== "IHDR"
+  ) {
+    throw new Error(`${file} is not a valid PNG.`);
+  }
+
+  const width = contents.readUInt32BE(16);
+  const height = contents.readUInt32BE(20);
+  if (width === 0 || height === 0) {
+    throw new Error(`${file} has empty PNG dimensions.`);
+  }
+  return { width, height };
+}
+
+function imageDimensions(contents, file, extension) {
+  if (extension === ".svg") {
+    return svgDimensions(contents.toString("utf8"), file);
+  }
+  if (extension === ".png") {
+    return pngDimensions(contents, file);
+  }
+  throw new Error(`${file} has an unsupported image format.`);
+}
+
 async function collectPackAssets(definition) {
   const assets = [];
   const { pack } = definition;
@@ -104,30 +155,34 @@ async function collectPackAssets(definition) {
   for (const category of pack.categories) {
     const directory = path.join(ASSET_DIRECTORY, pack.id, category.id);
     const entries = (await readdir(directory))
-      .filter((entry) => entry.endsWith(".svg"))
+      .filter((entry) => [".png", ".svg"].includes(path.extname(entry).toLowerCase()))
       .sort((left, right) =>
         left.localeCompare(right, undefined, { numeric: true }),
       );
 
     for (const entry of entries) {
+      const extension = path.extname(entry).toLowerCase();
       const file = path.posix.join(pack.id, category.id, entry);
       const absolutePath = path.join(directory, entry);
       const contents = await readFile(absolutePath);
-      const source = contents.toString("utf8");
-      if (/<(?:script|foreignObject|image)\b/i.test(source)) {
-        throw new Error(`${file} contains unsupported embedded content.`);
+      if (extension === ".svg") {
+        const source = contents.toString("utf8");
+        if (/<(?:script|foreignObject|image)\b/i.test(source)) {
+          throw new Error(`${file} contains unsupported embedded content.`);
+        }
       }
 
-      const basename = path.basename(entry, ".svg");
+      const basename = path.basename(entry, extension);
       assets.push({
         id: `${category.id}-${basename}`,
         packId: pack.id,
         categoryId: category.id,
         name: definition.assetName(category.id, basename),
-        ...dimensions(source, file),
+        ...imageDimensions(contents, file, extension),
         file,
         bytes: contents.length,
         sha256: sha256(contents),
+        ...(definition.frame ? { frame: { ...definition.frame } } : {}),
       });
     }
   }

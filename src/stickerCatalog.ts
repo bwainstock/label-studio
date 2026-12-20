@@ -9,6 +9,7 @@ export interface StickerInfo {
   imageSource: string;
   naturalWidth: number;
   naturalHeight: number;
+  frameInset?: number;
 }
 
 export function getSticker(id: string): StickerInfo | undefined {
@@ -20,6 +21,7 @@ export function getSticker(id: string): StickerInfo | undefined {
     imageSource: stickerPackAssetSource(asset),
     naturalWidth: asset.width,
     naturalHeight: asset.height,
+    ...(asset.frame ? { frameInset: asset.frame.inset } : {}),
   };
 }
 

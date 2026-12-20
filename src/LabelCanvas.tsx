@@ -32,6 +32,7 @@ import {
   TextLayer,
   updateLayer,
 } from "./editorModel";
+import { createFrameSlices } from "./frameLayout";
 import {
   beginGraffitiGesture,
   extendGraffitiGesture,
@@ -42,7 +43,7 @@ import {
   type SprayGesture,
 } from "./graffiti";
 import { shouldRotateForPrint } from "./labelPresets";
-import { stickerImageSource } from "./stickerCatalog";
+import { getSticker } from "./stickerCatalog";
 
 export const EDITOR_PIXELS_PER_MM = 4;
 export const PRINT_DOTS_PER_MM = 203 / 25.4;
@@ -204,8 +205,54 @@ function StickerNode({
   onDragMove,
   interactive,
 }: LayerNodeProps<StickerLayer>) {
-  const [image] = useImage(stickerImageSource(layer.stickerId), "anonymous");
+  const sticker = getSticker(layer.stickerId);
+  const [image] = useImage(sticker?.imageSource ?? "", "anonymous");
+  const frameSlices = useMemo(
+    () =>
+      sticker?.frameInset
+        ? createFrameSlices({
+            sourceWidth: sticker.naturalWidth,
+            sourceHeight: sticker.naturalHeight,
+            inset: sticker.frameInset,
+            width: layer.width,
+            height: layer.height,
+          })
+        : [],
+    [layer.height, layer.width, sticker],
+  );
   if (!image) return null;
+  if (sticker?.frameInset) {
+    return (
+      <Group
+        ref={(node) => registerNode(layer.id, node)}
+        x={layer.x}
+        y={layer.y}
+        rotation={layer.rotation}
+        scaleX={layer.scaleX}
+        scaleY={layer.scaleY}
+        draggable={interactive && !layer.locked}
+        listening={interactive}
+        onClick={onSelect}
+        onTap={onSelect}
+        onDragMove={(event) => onDragMove(event.target)}
+        onDragEnd={(event) => onChange(transformPatch(event.target))}
+        onTransformEnd={(event) => onChange(transformPatch(event.target))}
+      >
+        {frameSlices.map((slice) => (
+          <KonvaImage
+            key={slice.key}
+            image={image}
+            x={slice.x}
+            y={slice.y}
+            width={slice.width}
+            height={slice.height}
+            crop={slice.crop}
+            listening={interactive}
+          />
+        ))}
+      </Group>
+    );
+  }
   return (
     <KonvaImage
       ref={(node) => registerNode(layer.id, node)}
