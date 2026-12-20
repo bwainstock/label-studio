@@ -19,6 +19,7 @@ import {
   appendGraffitiGesture,
   clearGraffitiLayer,
   createGraffitiLayer,
+  createLabelFrameLayer,
   createPhotoLayer,
   createQrLayer,
   createStickerLayer,
@@ -305,6 +306,39 @@ function App() {
   }, [redo, showBluefyPrompt, showCamera, thermalPreviewUrl, undo]);
 
   useEffect(() => {
+    setDocument((current) => {
+      let changed = false;
+      const layers = current.layers.map((layer) => {
+        if (
+          layer.kind !== "sticker" ||
+          !getSticker(layer.stickerId)?.frameInset ||
+          (layer.x === 0 &&
+            layer.y === 0 &&
+            layer.width === stageWidth &&
+            layer.height === stageHeight &&
+            layer.rotation === 0 &&
+            layer.scaleX === 1 &&
+            layer.scaleY === 1)
+        ) {
+          return layer;
+        }
+        changed = true;
+        return {
+          ...layer,
+          x: 0,
+          y: 0,
+          width: stageWidth,
+          height: stageHeight,
+          rotation: 0,
+          scaleX: 1,
+          scaleY: 1,
+        };
+      });
+      return changed ? { layers } : current;
+    });
+  }, [setDocument, stageHeight, stageWidth]);
+
+  useEffect(() => {
     if (!selection || thermalPreviewUrl || showBluefyPrompt || showCamera) return;
     const selectedId = selection;
 
@@ -452,14 +486,18 @@ function App() {
 
   function addSticker(stickerId: string) {
     const sticker = getSticker(stickerId);
-    const layer = createStickerLayer(
-      stickerId,
-      sticker
-        ? { width: sticker.naturalWidth, height: sticker.naturalHeight }
-        : undefined,
-    );
-    layer.x = (stageWidth - layer.width) / 2;
-    layer.y = (stageHeight - layer.height) / 2;
+    const layer = sticker?.frameInset
+      ? createLabelFrameLayer(stickerId, stageWidth, stageHeight)
+      : createStickerLayer(
+          stickerId,
+          sticker
+            ? { width: sticker.naturalWidth, height: sticker.naturalHeight }
+            : undefined,
+        );
+    if (!sticker?.frameInset) {
+      layer.x = (stageWidth - layer.width) / 2;
+      layer.y = (stageHeight - layer.height) / 2;
+    }
     setDocument((current) => ({ layers: [...current.layers, layer] }));
     setSelection(layer.id);
   }
@@ -998,6 +1036,7 @@ function App() {
                       <img
                         src={stickerPackAssetSource(asset)}
                         alt=""
+                        className={asset.frame ? "frame-sticker-preview" : undefined}
                         loading="lazy"
                         decoding="async"
                       />

@@ -516,7 +516,7 @@ input[type="checkbox"] {
 }
 
 .camera-modal {
-  width: min(calc(100vw - 2.5rem), 46rem);
+  width: min(100%, 46rem);
   padding: 1.5rem;
   background: #f7f8ef;
   border: 1px solid #d5d8ca;
@@ -615,6 +615,22 @@ input[type="checkbox"] {
   width: 2.8rem;
   height: 2.8rem;
   object-fit: contain;
+}
+
+.sticker-grid img.frame-sticker-preview {
+  background-color: #e4e6df;
+  background-image:
+    linear-gradient(45deg, #c8cbc2 25%, transparent 25%),
+    linear-gradient(-45deg, #c8cbc2 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #c8cbc2 75%),
+    linear-gradient(-45deg, transparent 75%, #c8cbc2 75%);
+  background-position:
+    0 0,
+    0 0.3rem,
+    0.3rem -0.3rem,
+    -0.3rem 0;
+  background-size: 0.6rem 0.6rem;
+  image-rendering: pixelated;
 }
 
 .sticker-pack-grid button {

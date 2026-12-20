@@ -52,4 +52,22 @@ describe("sticker pack catalog", () => {
       }),
     ).toThrow("references unknown category");
   });
+
+  it("preserves valid frame inset metadata", () => {
+    const parsed = parseStickerPackCatalog({
+      ...catalog,
+      assets: [{ ...catalog.assets[0], frame: { inset: 16 } }],
+    });
+
+    expect(parsed.assets[0].frame).toEqual({ inset: 16 });
+  });
+
+  it("rejects a frame inset that consumes the image", () => {
+    expect(() =>
+      parseStickerPackCatalog({
+        ...catalog,
+        assets: [{ ...catalog.assets[0], frame: { inset: 256 } }],
+      }),
+    ).toThrow("invalid frame inset");
+  });
 });

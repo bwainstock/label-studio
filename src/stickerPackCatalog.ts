@@ -25,6 +25,9 @@ export interface StickerPackAsset {
   file: string;
   bytes: number;
   sha256: string;
+  frame?: {
+    inset: number;
+  };
 }
 
 export interface StickerPackCatalog {
@@ -128,7 +131,7 @@ export function parseStickerPackCatalog(value: unknown): StickerPackCatalog {
   }
 
   const packsById = new Map(packs.map((pack) => [pack.id, pack]));
-  const assets = source.assets.map((item, assetIndex) => {
+  const assets: StickerPackAsset[] = source.assets.map((item, assetIndex) => {
     const asset = record(item, `assets[${assetIndex}]`);
     const packId = slug(asset.packId, `assets[${assetIndex}].packId`);
     const pack = packsById.get(packId);
@@ -156,16 +159,32 @@ export function parseStickerPackCatalog(value: unknown): StickerPackCatalog {
       throw new Error(`Asset ${asset.id} has an invalid SHA-256.`);
     }
 
+    const width = positiveNumber(asset.width, `assets[${assetIndex}].width`);
+    const height = positiveNumber(asset.height, `assets[${assetIndex}].height`);
+    let frame: StickerPackAsset["frame"];
+    if (asset.frame !== undefined) {
+      const frameSource = record(asset.frame, `assets[${assetIndex}].frame`);
+      const inset = positiveNumber(
+        frameSource.inset,
+        `assets[${assetIndex}].frame.inset`,
+      );
+      if (inset * 2 >= width || inset * 2 >= height) {
+        throw new Error(`Asset ${asset.id} has an invalid frame inset.`);
+      }
+      frame = { inset };
+    }
+
     return {
       id: slug(asset.id, `assets[${assetIndex}].id`),
       packId,
       categoryId,
       name: string(asset.name, `assets[${assetIndex}].name`),
-      width: positiveNumber(asset.width, `assets[${assetIndex}].width`),
-      height: positiveNumber(asset.height, `assets[${assetIndex}].height`),
+      width,
+      height,
       file,
       bytes: nonNegativeInteger(asset.bytes, `assets[${assetIndex}].bytes`),
       sha256,
+      ...(frame ? { frame } : {}),
     };
   });
 
