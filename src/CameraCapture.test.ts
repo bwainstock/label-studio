@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { cameraErrorMessage } from "./CameraCapture";
+import {
+  cameraErrorMessage,
+  createCameraConstraints,
+} from "./CameraCapture";
+
+describe("camera selection", () => {
+  it("starts with the selfie camera and can switch to the rear camera", () => {
+    expect(createCameraConstraints().video).toMatchObject({
+      facingMode: { ideal: "user" },
+    });
+    expect(createCameraConstraints("environment").video).toMatchObject({
+      facingMode: { ideal: "environment" },
+    });
+  });
+});
 
 describe("camera errors", () => {
   it("explains browser permission and device failures", () => {

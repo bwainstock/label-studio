@@ -11,6 +11,21 @@ interface CameraCaptureProps {
   onClose: () => void;
 }
 
+type CameraFacingMode = "user" | "environment";
+
+export function createCameraConstraints(
+  facingMode: CameraFacingMode = "user",
+): MediaStreamConstraints {
+  return {
+    audio: false,
+    video: {
+      facingMode: { ideal: facingMode },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+  };
+}
+
 export function cameraErrorMessage(error: unknown): string {
   if (error instanceof DOMException) {
     if (error.name === "NotAllowedError") {
@@ -33,6 +48,7 @@ export default function CameraCaptureModal({
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const activeRef = useRef(true);
+  const [facingMode, setFacingMode] = useState<CameraFacingMode>("user");
   const [isReady, setIsReady] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,20 +63,17 @@ export default function CameraCaptureModal({
     let active = true;
 
     async function startCamera() {
+      setIsReady(false);
+      setError(null);
       if (!navigator.mediaDevices?.getUserMedia) {
         setError("This browser does not support in-browser camera capture.");
         return;
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-          },
-        });
+        const stream = await navigator.mediaDevices.getUserMedia(
+          createCameraConstraints(facingMode),
+        );
         if (!active) {
           for (const track of stream.getTracks()) track.stop();
           return;
@@ -76,18 +89,25 @@ export default function CameraCaptureModal({
         video.srcObject = stream;
         await video.play();
       } catch (cameraError) {
+        if (!active) return;
         stopCamera();
-        if (active) setError(cameraErrorMessage(cameraError));
+        setError(cameraErrorMessage(cameraError));
       }
     }
 
     void startCamera();
     return () => {
       active = false;
-      activeRef.current = false;
       stopCamera();
     };
-  }, [stopCamera]);
+  }, [facingMode, stopCamera]);
+
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -103,6 +123,12 @@ export default function CameraCaptureModal({
   function closeCamera() {
     stopCamera();
     onClose();
+  }
+
+  function switchCamera() {
+    setFacingMode((current) =>
+      current === "user" ? "environment" : "user",
+    );
   }
 
   function capturePhoto() {
@@ -183,9 +209,16 @@ export default function CameraCaptureModal({
         <p className="camera-help">
           The photo stays in this browser and is added directly to the label.
         </p>
-        <div className="modal-actions">
+        <div className="modal-actions camera-actions">
           <button className="button quiet" onClick={closeCamera}>
             Cancel
+          </button>
+          <button
+            className="button quiet"
+            onClick={switchCamera}
+            disabled={isCapturing || (!isReady && !error)}
+          >
+            Switch camera
           </button>
           <button
             className="button primary"

@@ -563,6 +563,10 @@ input[type="checkbox"] {
   line-height: 1.45;
 }
 
+.camera-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .inline-input {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -994,7 +998,8 @@ input[type="checkbox"] {
     display: block;
   }
 
-  .modal-actions {
+  .modal-actions,
+  .camera-actions {
     grid-template-columns: 1fr;
   }
 }
