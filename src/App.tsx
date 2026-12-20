@@ -53,6 +53,10 @@ import {
   type OfflineCacheState,
 } from "./offlineCache";
 import {
+  createQuickStartDocument,
+  type QuickStartTemplate,
+} from "./quickStartTemplates";
+import {
   createThermalPreviewCanvas,
   discoverPrinter,
   isWebBluetoothSupported,
@@ -151,12 +155,11 @@ function PanelSection({ title, meta, children }: PanelSectionProps) {
 
 function App() {
   const canvasRef = useRef<LabelCanvasHandle>(null);
-  const initialDocument = useMemo<EditorDocument>(() => {
-    const text = createTextLayer("Hello from Mac");
-    text.x = 28;
-    text.y = 28;
-    return { layers: [text] };
-  }, []);
+  const quickStartPhotoInputRef = useRef<HTMLInputElement>(null);
+  const initialDocument = useMemo<EditorDocument>(
+    () => createQuickStartDocument("blank", 0, 0),
+    [],
+  );
   const {
     state: document,
     setState: setDocument,
@@ -168,6 +171,7 @@ function App() {
 
   const [presetId, setPresetId] = useState("4x6");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
+  const [showQuickStart, setShowQuickStart] = useState(true);
   const [selection, setSelection] = useState<string | null>(null);
   const [newText, setNewText] = useState("");
   const [qrValue, setQrValue] = useState("https://printer.b4rry.net");
@@ -438,6 +442,7 @@ function App() {
         ...current.layers.filter((layer) => layer.kind !== "photo"),
       ],
     }));
+    setShowQuickStart(false);
     setSelection(photo.id);
     setNotice({
       kind: "info",
@@ -472,6 +477,7 @@ function App() {
     layer.x = 24;
     layer.y = 24 + document.layers.filter((item) => item.kind === "text").length * 34;
     setDocument((current) => ({ layers: [...current.layers, layer] }));
+    setShowQuickStart(false);
     setSelection(layer.id);
     setNewText("");
   }
@@ -481,6 +487,7 @@ function App() {
     layer.x = (stageWidth - layer.width) / 2;
     layer.y = (stageHeight - layer.height) / 2;
     setDocument((current) => ({ layers: [...current.layers, layer] }));
+    setShowQuickStart(false);
     setSelection(layer.id);
   }
 
@@ -499,6 +506,7 @@ function App() {
       layer.y = (stageHeight - layer.height) / 2;
     }
     setDocument((current) => ({ layers: [...current.layers, layer] }));
+    setShowQuickStart(false);
     setSelection(layer.id);
   }
 
@@ -522,7 +530,29 @@ function App() {
       setDocument((current) => ({ layers: [...current.layers, layer] }));
       setSelection(layer.id);
     }
+    setShowQuickStart(false);
     setGraffitiEnabled(true);
+  }
+
+  function startQuickLabel(template: QuickStartTemplate) {
+    if (template === "blank") {
+      setSelection(null);
+      setShowQuickStart(false);
+      return;
+    }
+
+    if (template === "shipping") {
+      const shippingPreset = LABEL_PRESETS.find((candidate) => candidate.id === "4x6")!;
+      const width = shippingPreset.widthMm * EDITOR_PIXELS_PER_MM;
+      const height = shippingPreset.heightMm * EDITOR_PIXELS_PER_MM;
+      setPresetId(shippingPreset.id);
+      setOrientation("portrait");
+      setDocument(createQuickStartDocument(template, width, height));
+    } else {
+      setDocument(createQuickStartDocument(template, stageWidth, stageHeight));
+    }
+    setSelection(null);
+    setShowQuickStart(false);
   }
 
   function finishGraffiti() {
@@ -1216,6 +1246,78 @@ function App() {
             </p>
           </div>
           <div className="canvas-viewport">
+            {showQuickStart && document.layers.length === 0 ? (
+              <section className="quick-start" aria-labelledby="quick-start-title">
+                <div className="quick-start-copy">
+                  <p className="quick-start-kicker">Fresh roll, first label</p>
+                  <h2 id="quick-start-title">What are you making?</h2>
+                  <p>
+                    Start clean or choose a useful layout. Everything stays in
+                    this browser until you print.
+                  </p>
+                </div>
+                <div className="quick-start-options">
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => startQuickLabel("blank")}
+                  >
+                    <span className="quick-start-preview blank-preview" aria-hidden="true" />
+                    <span>
+                      <strong>Blank label</strong>
+                      <small>Build from an empty sheet</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => startQuickLabel("shipping")}
+                  >
+                    <span className="quick-start-preview shipping-preview" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span>
+                      <strong>Shipping label</strong>
+                      <small>Editable 4 × 6 address layout</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => quickStartPhotoInputRef.current?.click()}
+                  >
+                    <span className="quick-start-preview photo-preview" aria-hidden="true">
+                      <i />
+                    </span>
+                    <span>
+                      <strong>Photo label</strong>
+                      <small>Choose a photo from this device</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quick-start-option"
+                    onClick={() => startQuickLabel("qr")}
+                  >
+                    <span className="quick-start-preview qr-preview" aria-hidden="true" />
+                    <span>
+                      <strong>QR label</strong>
+                      <small>Start with a scannable code</small>
+                    </span>
+                  </button>
+                </div>
+                <input
+                  ref={quickStartPhotoInputRef}
+                  className="sr-only"
+                  type="file"
+                  accept="image/*"
+                  tabIndex={-1}
+                  onChange={handlePhotoUpload}
+                />
+              </section>
+            ) : null}
             <LabelCanvas
               ref={canvasRef}
               widthMm={designDimensions.widthMm}
