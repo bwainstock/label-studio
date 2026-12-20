@@ -42,7 +42,10 @@ import {
   LABEL_PRESETS,
   Orientation,
 } from "./labelPresets";
-import { layerShortcutFor } from "./layerShortcuts";
+import {
+  historyShortcutFor,
+  layerShortcutFor,
+} from "./layerShortcuts";
 import {
   startOfflineCache,
   subscribeOfflineCache,
@@ -74,6 +77,13 @@ const PRINT_ANIMATION_FRAMES = [
   "PRINTING [-] ..",
   "PRINTING [\\]...",
 ];
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.matches("input, textarea, select"))
+  );
+}
 
 function stickerPackAssetCount(packId: string, categoryId?: string): number {
   return STICKER_PACK_CATALOG.assets.filter(
@@ -279,18 +289,27 @@ function App() {
   }, [graffitiEnabled, graffitiLayer]);
 
   useEffect(() => {
+    if (thermalPreviewUrl || showBluefyPrompt || showCamera) return;
+
+    function handleHistoryShortcut(event: KeyboardEvent) {
+      if (isEditableTarget(event.target)) return;
+      const shortcut = historyShortcutFor(event);
+      if (!shortcut) return;
+      event.preventDefault();
+      if (shortcut === "undo") undo();
+      else redo();
+    }
+
+    window.addEventListener("keydown", handleHistoryShortcut);
+    return () => window.removeEventListener("keydown", handleHistoryShortcut);
+  }, [redo, showBluefyPrompt, showCamera, thermalPreviewUrl, undo]);
+
+  useEffect(() => {
     if (!selection || thermalPreviewUrl || showBluefyPrompt || showCamera) return;
     const selectedId = selection;
 
     function handleLayerShortcut(event: KeyboardEvent) {
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.matches("input, textarea, select"))
-      ) {
-        return;
-      }
+      if (isEditableTarget(event.target)) return;
       const shortcut = layerShortcutFor(event);
       if (!shortcut) return;
       event.preventDefault();
@@ -744,11 +763,23 @@ function App() {
 
           <PanelSection title="Edit history" meta={`${document.layers.length} layers`}>
             <div className="button-row">
-              <button className="button quiet" onClick={undo} disabled={!canUndo}>
-                Undo
+              <button
+                className="button quiet shortcut-button"
+                onClick={undo}
+                disabled={!canUndo}
+                aria-keyshortcuts="Meta+Z Control+Z"
+              >
+                <span>Undo</span>
+                <kbd>⌘Z</kbd>
               </button>
-              <button className="button quiet" onClick={redo} disabled={!canRedo}>
-                Redo
+              <button
+                className="button quiet shortcut-button"
+                onClick={redo}
+                disabled={!canRedo}
+                aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
+              >
+                <span>Redo</span>
+                <kbd>⌘⇧Z</kbd>
               </button>
             </div>
           </PanelSection>

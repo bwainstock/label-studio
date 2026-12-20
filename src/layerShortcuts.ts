@@ -7,6 +7,8 @@ export type LayerShortcut =
   | "toggle-lock"
   | "delete";
 
+export type HistoryShortcut = "undo" | "redo";
+
 type ShortcutEvent = Pick<
   KeyboardEvent,
   "altKey" | "code" | "ctrlKey" | "key" | "metaKey" | "repeat" | "shiftKey"
@@ -34,4 +36,13 @@ export function layerShortcutFor(
     if (event.key === "Backspace" || event.key === "Delete") return "delete";
   }
   return null;
+}
+
+export function historyShortcutFor(
+  event: ShortcutEvent,
+): HistoryShortcut | null {
+  if (event.repeat || event.altKey) return null;
+  const primary = event.metaKey || event.ctrlKey;
+  if (!primary || event.code !== "KeyZ") return null;
+  return event.shiftKey ? "redo" : "undo";
 }
