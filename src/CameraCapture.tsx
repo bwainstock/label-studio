@@ -223,6 +223,7 @@ export default function CameraCaptureModal({
           className="camera-icon-control camera-close-control"
           aria-label="Close camera"
           onClick={closeCamera}
+          autoFocus
         >
           <CloseIcon />
         </button>
