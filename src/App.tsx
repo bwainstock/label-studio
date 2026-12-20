@@ -1,8 +1,6 @@
 import {
   ChangeEvent,
-  ReactNode,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -119,33 +117,52 @@ function offlineCacheTitle(cache: OfflineCacheState): string {
   return "Preparing the app and sticker libraries for offline use.";
 }
 
-interface PanelSectionProps {
-  title: string;
-  meta?: ReactNode;
-  children: ReactNode;
-}
+type ToolId = "photo" | "text" | "qr" | "graffiti" | "stickers";
 
-function PanelSection({ title, meta, children }: PanelSectionProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const contentId = useId();
+const TOOLS: Array<{ id: ToolId; label: string }> = [
+  { id: "photo", label: "Photo" },
+  { id: "text", label: "Text" },
+  { id: "qr", label: "QR" },
+  { id: "graffiti", label: "Graffiti" },
+  { id: "stickers", label: "Stickers" },
+];
 
+function ToolIcon({ tool }: { tool: ToolId }) {
+  if (tool === "photo") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <circle cx="9" cy="10" r="2" />
+        <path d="m5 17 4-4 3 3 3-4 4 5" />
+      </svg>
+    );
+  }
+  if (tool === "text") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 6h14M12 6v13M8 19h8" />
+      </svg>
+    );
+  }
+  if (tool === "qr") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-6v-2M16 16h4" />
+      </svg>
+    );
+  }
+  if (tool === "graffiti") {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
+        <path d="m13.5 8 3 3M5.5 16.5l2 2" />
+      </svg>
+    );
+  }
   return (
-    <section className="panel-section">
-      <button
-        type="button"
-        className="panel-section-toggle"
-        aria-expanded={isOpen}
-        aria-controls={contentId}
-        onClick={() => setIsOpen((current) => !current)}
-      >
-        <span className="section-label">{title}</span>
-        {meta ? <span className="section-summary-meta">{meta}</span> : null}
-        <span className="panel-section-chevron" aria-hidden="true" />
-      </button>
-      <div id={contentId} className="panel-section-content" hidden={!isOpen}>
-        {children}
-      </div>
-    </section>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3 14.4 8l5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9L9.6 8 12 3Z" />
+    </svg>
   );
 }
 
@@ -169,6 +186,7 @@ function App() {
   const [presetId, setPresetId] = useState("4x6");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
   const [selection, setSelection] = useState<string | null>(null);
+  const [activeTool, setActiveTool] = useState<ToolId>("text");
   const [newText, setNewText] = useState("");
   const [qrValue, setQrValue] = useState("https://printer.b4rry.net");
   const [stickerPackId, setStickerPackId] = useState("open-stickers");
@@ -769,7 +787,14 @@ function App() {
 
       <div className="workspace">
         <aside className="panel controls-panel">
-          <PanelSection title="Label">
+          <section className="document-controls">
+            <div className="section-heading-row">
+              <div>
+                <p className="section-label">Label setup</p>
+                <h2>Document</h2>
+              </div>
+              <span className="layer-count">{document.layers.length} layers</span>
+            </div>
             <label>
               Standard size
               <select value={presetId} onChange={(event) => setPresetId(event.target.value)}>
@@ -797,10 +822,7 @@ function App() {
             <p className="dimension-readout">
               {designDimensions.widthMm.toFixed(1)} × {designDimensions.heightMm.toFixed(1)} mm
             </p>
-          </PanelSection>
-
-          <PanelSection title="Edit history" meta={`${document.layers.length} layers`}>
-            <div className="button-row">
+            <div className="history-row">
               <button
                 className="button quiet shortcut-button"
                 onClick={undo}
@@ -820,283 +842,462 @@ function App() {
                 <kbd>⌘⇧Z</kbd>
               </button>
             </div>
-          </PanelSection>
+          </section>
 
-          <PanelSection title="Photo">
-            <div className="photo-source-grid">
-              <label className="upload-button">
-                Upload photo
-                <input type="file" accept="image/*" onChange={handlePhotoUpload} />
-              </label>
-              <button
-                type="button"
-                className="upload-button"
-                onClick={() => setShowCamera(true)}
-              >
-                Take photo
-              </button>
+          <section className="tool-editor">
+            <div className="tool-editor-heading">
+              <p className="section-label">Add to label</p>
+              <h2>{TOOLS.find((tool) => tool.id === activeTool)?.label}</h2>
             </div>
-            <div className="button-row">
-              <button className="button quiet" onClick={() => reframePhoto("fill")} disabled={!photoLayer}>
-                Fill / crop
-              </button>
-              <button className="button quiet" onClick={() => reframePhoto("fit")} disabled={!photoLayer}>
-                Fit
-              </button>
-            </div>
-            <p className="help-text">Drag to move. Use the handles to resize, rotate, and crop.</p>
-          </PanelSection>
-
-          <PanelSection title="Text overlay">
-            <div className="inline-input">
-              <input
-                value={newText}
-                onChange={(event) => setNewText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") addText();
-                }}
-                placeholder="Add label text"
-              />
-              <button className="button primary compact" onClick={addText}>
-                Add
-              </button>
-            </div>
-            {selectedLayer?.kind === "text" ? (
-              <div className="selection-controls">
-                <label>
-                  Selected text
-                  <textarea
-                    value={selectedLayer.text}
-                    rows={2}
-                    onChange={(event) => updateSelectedLayer({ text: event.target.value })}
-                  />
-                </label>
-                <label>
-                  Font size
-                  <input
-                    type="range"
-                    min="10"
-                    max="96"
-                    value={selectedLayer.fontSize}
-                    onChange={(event) =>
-                      updateSelectedLayer({ fontSize: Number(event.target.value) })
-                    }
-                  />
-                </label>
-              </div>
-            ) : null}
-          </PanelSection>
-
-          <PanelSection title="QR code">
-            <label>
-              Link or text
-              <textarea
-                value={qrValue}
-                rows={2}
-                onChange={(event) => setQrValue(event.target.value)}
-              />
-            </label>
-            <button className="button primary full-button" onClick={addQr}>
-              Add QR code
-            </button>
-            {selectedLayer?.kind === "qr" ? (
-              <label>
-                Selected QR value
-                <textarea
-                  value={selectedLayer.value}
-                  rows={2}
-                  onChange={(event) => updateSelectedLayer({ value: event.target.value })}
-                />
-              </label>
-            ) : null}
-          </PanelSection>
-
-          <PanelSection
-            title="Graffiti"
-            meta={
-              graffitiEnabled
-                ? "Drawing"
-                : graffitiLayer
-                  ? `${graffitiLayer.gestures.length} marks`
-                  : undefined
-            }
-          >
-            <button
-              className={`button full-button ${graffitiEnabled ? "secondary" : "primary"}`}
-              onClick={graffitiEnabled ? finishGraffiti : startGraffiti}
-            >
-              {graffitiEnabled ? "Done drawing" : "Start graffiti"}
-            </button>
-            <div className="segmented graffiti-tools">
-              <button
-                className={graffitiTool === "pen" ? "active" : ""}
-                aria-pressed={graffitiTool === "pen"}
-                onClick={() => setGraffitiTool("pen")}
-              >
-                Pen
-              </button>
-              <button
-                className={graffitiTool === "spray" ? "active" : ""}
-                aria-pressed={graffitiTool === "spray"}
-                onClick={() => setGraffitiTool("spray")}
-              >
-                Spray
-              </button>
-            </div>
-            <label>
-              Line width
-              <div className="range-value">
-                <input
-                  type="range"
-                  min="2"
-                  max="24"
-                  value={graffitiWidth}
-                  onChange={(event) =>
-                    setGraffitiWidth(Number(event.target.value))
-                  }
-                />
-                <span>{graffitiWidth}</span>
-              </div>
-            </label>
-            {graffitiTool === "spray" ? (
-              <label>
-                Spray pattern
-                <select
-                  value={sprayPattern}
-                  onChange={(event) =>
-                    setSprayPattern(event.target.value as SprayPattern)
-                  }
+            <div className="tool-tabs" role="tablist" aria-label="Editor tools">
+              {TOOLS.map((tool) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTool === tool.id}
+                  className={activeTool === tool.id ? "active" : ""}
+                  onClick={() => setActiveTool(tool.id)}
+                  key={tool.id}
                 >
-                  <option value="mist">Fine mist</option>
-                  <option value="dense">Dense spray</option>
-                  <option value="splatter">Wide splatter</option>
-                </select>
-              </label>
-            ) : null}
-            <p className="graffiti-help">
-              Draw directly on the label. Each completed gesture is one undo step.
-            </p>
-            <button
-              className="button danger quiet full-button"
-              onClick={clearGraffiti}
-              disabled={!graffitiLayer?.gestures.length || graffitiLayer.locked}
-            >
-              Clear graffiti
-            </button>
-          </PanelSection>
+                  <ToolIcon tool={tool.id} />
+                  <span>{tool.label}</span>
+                </button>
+              ))}
+            </div>
 
-          <PanelSection title="Stickers">
-            <label>
-              Library
-              <select
-                value={selectedStickerPack?.id ?? ""}
-                onChange={(event) => {
-                  setStickerPackId(event.target.value);
-                  setStickerPackCategoryId("");
-                  setStickerPackPage(0);
-                }}
-              >
-                {STICKER_PACK_CATALOG.packs.map((pack) => (
-                  <option value={pack.id} key={pack.id}>
-                    {pack.name} ({stickerPackAssetCount(pack.id)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            {selectedStickerPack && activeStickerPackCategory ? (
-              <>
-                <label>
-                  Category
-                  <select
-                    value={activeStickerPackCategory.id}
-                    onChange={(event) => {
-                      setStickerPackCategoryId(event.target.value);
-                      setStickerPackPage(0);
-                    }}
-                  >
-                    {selectedStickerPack.categories.map((category) => (
-                      <option value={category.id} key={category.id}>
-                        {category.name} (
-                        {stickerPackAssetCount(
-                          selectedStickerPack.id,
-                          category.id,
-                        )}
-                        )
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="sticker-grid sticker-pack-grid">
-                  {visibleStickerPackAssets.map((asset) => (
+            <div className="tool-content" role="tabpanel">
+              {activeTool === "photo" ? (
+                <>
+                  <div className="photo-source-grid">
+                    <label className="upload-button">
+                      Upload photo
+                      <input type="file" accept="image/*" onChange={handlePhotoUpload} />
+                    </label>
                     <button
-                      key={asset.id}
-                      title={asset.name}
-                      onClick={() => addSticker(stickerPackStickerId(asset))}
+                      type="button"
+                      className="upload-button"
+                      onClick={() => setShowCamera(true)}
                     >
-                      <img
-                        src={stickerPackAssetSource(asset)}
-                        alt=""
-                        className={asset.frame ? "frame-sticker-preview" : undefined}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <small>{asset.name}</small>
-                    </button>
-                  ))}
-                </div>
-                {stickerPackPageCount > 1 ? (
-                  <div className="sticker-pagination">
-                    <button
-                      className="button quiet"
-                      disabled={safeStickerPackPage === 0}
-                      onClick={() =>
-                        setStickerPackPage(safeStickerPackPage - 1)
-                      }
-                    >
-                      Previous
-                    </button>
-                    <span>
-                      {safeStickerPackPage + 1} / {stickerPackPageCount}
-                    </span>
-                    <button
-                      className="button quiet"
-                      disabled={
-                        safeStickerPackPage + 1 >= stickerPackPageCount
-                      }
-                      onClick={() =>
-                        setStickerPackPage(safeStickerPackPage + 1)
-                      }
-                    >
-                      Next
+                      Take photo
                     </button>
                   </div>
-                ) : null}
-                <p className="sticker-attribution">
-                  {selectedStickerPack.name} by{" "}
-                  <a
-                    href={selectedStickerPack.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                  <div className="button-row">
+                    <button className="button quiet" onClick={() => reframePhoto("fill")} disabled={!photoLayer}>
+                      Fill / crop
+                    </button>
+                    <button className="button quiet" onClick={() => reframePhoto("fit")} disabled={!photoLayer}>
+                      Fit
+                    </button>
+                  </div>
+                  <p className="help-text">One photo fills the label background. Drag or resize it on the canvas.</p>
+                </>
+              ) : null}
+
+              {activeTool === "text" ? (
+                <>
+                  <div className="inline-input">
+                    <input
+                      value={newText}
+                      onChange={(event) => setNewText(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") addText();
+                      }}
+                      placeholder="Type label text"
+                      aria-label="New text"
+                    />
+                    <button className="button primary compact" onClick={addText}>
+                      Add text
+                    </button>
+                  </div>
+                  <p className="help-text">Select text on the canvas to change its wording and size in the inspector.</p>
+                </>
+              ) : null}
+
+              {activeTool === "qr" ? (
+                <>
+                  <label>
+                    Link or text
+                    <textarea
+                      value={qrValue}
+                      rows={3}
+                      onChange={(event) => setQrValue(event.target.value)}
+                    />
+                  </label>
+                  <button className="button primary full-button" onClick={addQr}>
+                    Add QR code
+                  </button>
+                  <p className="help-text">QR codes print in hard black and white with a scan-safe quiet zone.</p>
+                </>
+              ) : null}
+
+              {activeTool === "graffiti" ? (
+                <>
+                  <button
+                    className={`button full-button ${graffitiEnabled ? "secondary" : "primary"}`}
+                    onClick={graffitiEnabled ? finishGraffiti : startGraffiti}
                   >
-                    {selectedStickerPack.creator}
-                  </a>
-                  .{" "}
-                  <a
-                    href={selectedStickerPack.licenseUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                    {graffitiEnabled ? "Done drawing" : "Start graffiti"}
+                  </button>
+                  <div className="segmented graffiti-tools">
+                    <button
+                      className={graffitiTool === "pen" ? "active" : ""}
+                      aria-pressed={graffitiTool === "pen"}
+                      onClick={() => setGraffitiTool("pen")}
+                    >
+                      Pen
+                    </button>
+                    <button
+                      className={graffitiTool === "spray" ? "active" : ""}
+                      aria-pressed={graffitiTool === "spray"}
+                      onClick={() => setGraffitiTool("spray")}
+                    >
+                      Spray
+                    </button>
+                  </div>
+                  <label>
+                    Line width
+                    <div className="range-value">
+                      <input
+                        type="range"
+                        min="2"
+                        max="24"
+                        value={graffitiWidth}
+                        onChange={(event) =>
+                          setGraffitiWidth(Number(event.target.value))
+                        }
+                      />
+                      <span>{graffitiWidth}</span>
+                    </div>
+                  </label>
+                  {graffitiTool === "spray" ? (
+                    <label>
+                      Spray pattern
+                      <select
+                        value={sprayPattern}
+                        onChange={(event) =>
+                          setSprayPattern(event.target.value as SprayPattern)
+                        }
+                      >
+                        <option value="mist">Fine mist</option>
+                        <option value="dense">Dense spray</option>
+                        <option value="splatter">Wide splatter</option>
+                      </select>
+                    </label>
+                  ) : null}
+                  <p className="graffiti-help">
+                    Draw directly on the label. Each completed gesture is one undo step.
+                  </p>
+                  <button
+                    className="button danger quiet full-button"
+                    onClick={clearGraffiti}
+                    disabled={!graffitiLayer?.gestures.length || graffitiLayer.locked}
                   >
-                    {selectedStickerPack.licenseName}
-                  </a>
-                  .
-                </p>
+                    Clear graffiti
+                  </button>
+                </>
+              ) : null}
+
+              {activeTool === "stickers" ? (
+                <>
+                  <label>
+                    Library
+                    <select
+                      value={selectedStickerPack?.id ?? ""}
+                      onChange={(event) => {
+                        setStickerPackId(event.target.value);
+                        setStickerPackCategoryId("");
+                        setStickerPackPage(0);
+                      }}
+                    >
+                      {STICKER_PACK_CATALOG.packs.map((pack) => (
+                        <option value={pack.id} key={pack.id}>
+                          {pack.name} ({stickerPackAssetCount(pack.id)})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selectedStickerPack && activeStickerPackCategory ? (
+                    <>
+                      <label>
+                        Category
+                        <select
+                          value={activeStickerPackCategory.id}
+                          onChange={(event) => {
+                            setStickerPackCategoryId(event.target.value);
+                            setStickerPackPage(0);
+                          }}
+                        >
+                          {selectedStickerPack.categories.map((category) => (
+                            <option value={category.id} key={category.id}>
+                              {category.name} (
+                              {stickerPackAssetCount(
+                                selectedStickerPack.id,
+                                category.id,
+                              )}
+                              )
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="sticker-grid sticker-pack-grid">
+                        {visibleStickerPackAssets.map((asset) => (
+                          <button
+                            key={asset.id}
+                            title={asset.name}
+                            onClick={() => addSticker(stickerPackStickerId(asset))}
+                          >
+                            <img
+                              src={stickerPackAssetSource(asset)}
+                              alt=""
+                              className={asset.frame ? "frame-sticker-preview" : undefined}
+                              loading="lazy"
+                              decoding="async"
+                            />
+                            <small>{asset.name}</small>
+                          </button>
+                        ))}
+                      </div>
+                      {stickerPackPageCount > 1 ? (
+                        <div className="sticker-pagination">
+                          <button
+                            className="button quiet"
+                            disabled={safeStickerPackPage === 0}
+                            onClick={() =>
+                              setStickerPackPage(safeStickerPackPage - 1)
+                            }
+                          >
+                            Previous
+                          </button>
+                          <span>
+                            {safeStickerPackPage + 1} / {stickerPackPageCount}
+                          </span>
+                          <button
+                            className="button quiet"
+                            disabled={
+                              safeStickerPackPage + 1 >= stickerPackPageCount
+                            }
+                            onClick={() =>
+                              setStickerPackPage(safeStickerPackPage + 1)
+                            }
+                          >
+                            Next
+                          </button>
+                        </div>
+                      ) : null}
+                      <p className="sticker-attribution">
+                        {selectedStickerPack.name} by{" "}
+                        <a
+                          href={selectedStickerPack.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {selectedStickerPack.creator}
+                        </a>
+                        .{" "}
+                        <a
+                          href={selectedStickerPack.licenseUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {selectedStickerPack.licenseName}
+                        </a>
+                        .
+                      </p>
+                    </>
+                  ) : (
+                    <p className="catalog-status error">Sticker packs are unavailable.</p>
+                  )}
+                </>
+              ) : null}
+            </div>
+          </section>
+        </aside>
+
+        <section className="canvas-column">
+          <div className="canvas-heading">
+            <div>
+              <p className="section-label">Canvas</p>
+              <h2>{graffitiEnabled ? "Graffiti mode" : "Compose your label"}</h2>
+            </div>
+            <p>
+              {graffitiEnabled
+                ? "Draw on the label with pen or spray."
+                : "Anything outside the white label is cropped."}
+            </p>
+          </div>
+          <div className="canvas-viewport">
+            <LabelCanvas
+              ref={canvasRef}
+              widthMm={designDimensions.widthMm}
+              heightMm={designDimensions.heightMm}
+              document={document}
+              onDocumentChange={setDocument}
+              selection={selection}
+              onSelectionChange={setSelection}
+              graffitiBrush={graffitiBrush}
+              graffitiLayerId={graffitiLayer?.id ?? null}
+              onGraffitiGesture={addGraffitiGesture}
+            />
+          </div>
+        </section>
+
+        <aside className="panel inspector-panel">
+          <section className="inspector-section selected-inspector">
+            <div className="section-heading-row">
+              <div>
+                <p className="section-label">Inspector</p>
+                <h2>{selectedLayer ? layerName(selectedLayer) : "Nothing selected"}</h2>
+              </div>
+              {selectedLayer ? (
+                <span className="layer-kind">{selectedLayer.kind}</span>
+              ) : null}
+            </div>
+
+            {selectedLayer ? (
+              <>
+                <div className="context-controls">
+                  {selectedLayer.kind === "text" ? (
+                    <>
+                      <label>
+                        Text
+                        <textarea
+                          value={selectedLayer.text}
+                          rows={3}
+                          onChange={(event) => updateSelectedLayer({ text: event.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Font size
+                        <div className="range-value">
+                          <input
+                            type="range"
+                            min="10"
+                            max="96"
+                            value={selectedLayer.fontSize}
+                            onChange={(event) =>
+                              updateSelectedLayer({ fontSize: Number(event.target.value) })
+                            }
+                          />
+                          <span>{selectedLayer.fontSize}</span>
+                        </div>
+                      </label>
+                    </>
+                  ) : null}
+
+                  {selectedLayer.kind === "qr" ? (
+                    <label>
+                      QR value
+                      <textarea
+                        value={selectedLayer.value}
+                        rows={3}
+                        onChange={(event) => updateSelectedLayer({ value: event.target.value })}
+                      />
+                    </label>
+                  ) : null}
+
+                  {selectedLayer.kind === "photo" ? (
+                    <>
+                      <p className="help-text">Reframe the selected photo without changing the label size.</p>
+                      <div className="button-row">
+                        <button className="button quiet" onClick={() => reframePhoto("fill")}>
+                          Fill / crop
+                        </button>
+                        <button className="button quiet" onClick={() => reframePhoto("fit")}>
+                          Fit
+                        </button>
+                      </div>
+                    </>
+                  ) : null}
+
+                  {selectedLayer.kind === "graffiti" ? (
+                    <p className="inspector-stat">
+                      {selectedLayer.gestures.length} completed{" "}
+                      {selectedLayer.gestures.length === 1 ? "mark" : "marks"}
+                    </p>
+                  ) : null}
+
+                  {selectedLayer.kind === "sticker" ? (
+                    <p className="help-text">Resize, rotate, and position this sticker directly on the canvas.</p>
+                  ) : null}
+                </div>
+
+                <div className="layer-tool-grid">
+                  <button
+                    className="button quiet shortcut-button"
+                    onClick={duplicateSelection}
+                    aria-keyshortcuts="Meta+D Control+D"
+                  >
+                    <span>Duplicate</span>
+                    <kbd>⌘D</kbd>
+                  </button>
+                  <button
+                    className="button quiet shortcut-button"
+                    onClick={() => moveSelection("forward")}
+                    aria-keyshortcuts="Meta+] Control+]"
+                  >
+                    <span>Forward</span>
+                    <kbd>⌘]</kbd>
+                  </button>
+                  <button
+                    className="button quiet shortcut-button"
+                    onClick={() => moveSelection("backward")}
+                    aria-keyshortcuts="Meta+[ Control+["
+                  >
+                    <span>Backward</span>
+                    <kbd>⌘[</kbd>
+                  </button>
+                  <button
+                    className="button quiet shortcut-button"
+                    onClick={() => canvasRef.current?.centerSelection("horizontal")}
+                    aria-keyshortcuts="Alt+H"
+                  >
+                    <span>Center H</span>
+                    <kbd>⌥H</kbd>
+                  </button>
+                  <button
+                    className="button quiet shortcut-button"
+                    onClick={() => canvasRef.current?.centerSelection("vertical")}
+                    aria-keyshortcuts="Alt+V"
+                  >
+                    <span>Center V</span>
+                    <kbd>⌥V</kbd>
+                  </button>
+                  <button
+                    className="button quiet shortcut-button"
+                    onClick={() =>
+                      updateSelectedLayer({ locked: !selectedLayer.locked })
+                    }
+                    aria-keyshortcuts="Meta+Shift+L Control+Shift+L"
+                  >
+                    <span>{selectedLayer.locked ? "Unlock" : "Lock"}</span>
+                    <kbd>⌘⇧L</kbd>
+                  </button>
+                </div>
+                <button
+                  className="button danger quiet shortcut-button delete-layer-button"
+                  onClick={deleteSelection}
+                  aria-keyshortcuts="Backspace Delete"
+                >
+                  <span>Delete layer</span>
+                  <kbd>⌫</kbd>
+                </button>
               </>
             ) : (
-              <p className="catalog-status error">Sticker packs are unavailable.</p>
+              <div className="inspector-empty">
+                <span aria-hidden="true">↖</span>
+                <p>Select a layer on the canvas or in the layer list to edit it here.</p>
+              </div>
             )}
-          </PanelSection>
+          </section>
 
-          <PanelSection title="Layers" meta="Top first">
+          <section className="inspector-section">
+            <div className="section-heading-row">
+              <div>
+                <p className="section-label">Stack</p>
+                <h2>Layers</h2>
+              </div>
+              <span className="layer-count">Top first</span>
+            </div>
             <div className="layer-list">
               {[...document.layers].reverse().map((layer) => (
                 <div
@@ -1129,110 +1330,15 @@ function App() {
                 </div>
               ))}
             </div>
-          </PanelSection>
+          </section>
 
-          <PanelSection title="Selected layer">
-            <div className="layer-tool-grid">
-              <button
-                className="button quiet shortcut-button"
-                onClick={duplicateSelection}
-                disabled={!selection}
-                aria-keyshortcuts="Meta+D Control+D"
-              >
-                <span>Duplicate</span>
-                <kbd>⌘D</kbd>
-              </button>
-              <button
-                className="button quiet shortcut-button"
-                onClick={() => moveSelection("forward")}
-                disabled={!selection}
-                aria-keyshortcuts="Meta+] Control+]"
-              >
-                <span>Forward</span>
-                <kbd>⌘]</kbd>
-              </button>
-              <button
-                className="button quiet shortcut-button"
-                onClick={() => moveSelection("backward")}
-                disabled={!selection}
-                aria-keyshortcuts="Meta+[ Control+["
-              >
-                <span>Backward</span>
-                <kbd>⌘[</kbd>
-              </button>
-              <button
-                className="button quiet shortcut-button"
-                onClick={() => canvasRef.current?.centerSelection("horizontal")}
-                disabled={!selection}
-                aria-keyshortcuts="Alt+H"
-              >
-                <span>Center H</span>
-                <kbd>⌥H</kbd>
-              </button>
-              <button
-                className="button quiet shortcut-button"
-                onClick={() => canvasRef.current?.centerSelection("vertical")}
-                disabled={!selection}
-                aria-keyshortcuts="Alt+V"
-              >
-                <span>Center V</span>
-                <kbd>⌥V</kbd>
-              </button>
-              <button
-                className="button quiet shortcut-button"
-                onClick={() =>
-                  selectedLayer &&
-                  updateSelectedLayer({ locked: !selectedLayer.locked })
-                }
-                disabled={!selectedLayer}
-                aria-keyshortcuts="Meta+Shift+L Control+Shift+L"
-              >
-                <span>{selectedLayer?.locked ? "Unlock" : "Lock"}</span>
-                <kbd>⌘⇧L</kbd>
-              </button>
+          <section className="inspector-section">
+            <div className="section-heading-row">
+              <div>
+                <p className="section-label">Printer rendering</p>
+                <h2>Thermal output</h2>
+              </div>
             </div>
-            <button
-              className="button danger quiet shortcut-button delete-layer-button"
-              onClick={deleteSelection}
-              disabled={!selection}
-              aria-keyshortcuts="Backspace Delete"
-            >
-              <span>Delete selected layer</span>
-              <kbd>⌫</kbd>
-            </button>
-          </PanelSection>
-        </aside>
-
-        <section className="canvas-column">
-          <div className="canvas-heading">
-            <div>
-              <p className="section-label">Canvas</p>
-              <h2>{graffitiEnabled ? "Graffiti mode" : "Compose your label"}</h2>
-            </div>
-            <p>
-              {graffitiEnabled
-                ? "Draw on the label with pen or spray."
-                : "Anything outside the white label is cropped."}
-            </p>
-          </div>
-          <div className="canvas-viewport">
-            <LabelCanvas
-              ref={canvasRef}
-              widthMm={designDimensions.widthMm}
-              heightMm={designDimensions.heightMm}
-              document={document}
-              onDocumentChange={setDocument}
-              selection={selection}
-              onSelectionChange={setSelection}
-              graffitiBrush={graffitiBrush}
-              graffitiLayerId={graffitiLayer?.id ?? null}
-              onGraffitiGesture={addGraffitiGesture}
-            />
-          </div>
-        </section>
-
-        <aside className="panel print-panel">
-          <PanelSection title="Thermal output">
             <label>
               Darkness
               <div className="range-value">
@@ -1278,9 +1384,15 @@ function App() {
             <button className="button preview-button" onClick={handleThermalPreview}>
               Thermal preview
             </button>
-          </PanelSection>
+          </section>
 
-          <PanelSection title="Print">
+          <section className="inspector-section print-section">
+            <div className="section-heading-row">
+              <div>
+                <p className="section-label">Send label</p>
+                <h2>Print</h2>
+              </div>
+            </div>
             <label>
               Copies
               <input
@@ -1311,7 +1423,7 @@ function App() {
               Photos stay in this browser. Print data travels directly to the printer over
               Bluetooth.
             </p>
-          </PanelSection>
+          </section>
 
           {notice ? <div className={`notice ${notice.kind}`}>{notice.message}</div> : null}
         </aside>
