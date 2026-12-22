@@ -946,6 +946,8 @@ function App() {
       <ModeChooser
         onChooseEditor={chooseEditorMode}
         onChoosePhotoBooth={choosePhotoBoothMode}
+        offlineLabel={offlineCacheLabel(offlineCache)}
+        offlinePhase={offlineCache.phase}
       />
     );
   }
@@ -965,6 +967,8 @@ function App() {
         printState={printWorkflowState}
         printerName={connection?.device.name ?? null}
         copies={copies}
+        offlineLabel={offlineCacheLabel(offlineCache)}
+        offlinePhase={offlineCache.phase}
         onDocumentChange={setDocument}
         onSelectionChange={setSelection}
         onCapture={handlePhotoBoothCapture}
