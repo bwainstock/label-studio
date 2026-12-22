@@ -76,7 +76,10 @@ import {
   printCanvas,
   PrinterConnection,
 } from "./printer";
-import { getPrintWorkflowState } from "./printWorkflow";
+import {
+  getPrintWorkflowState,
+  printProgressPercent,
+} from "./printWorkflow";
 import { getSticker } from "./stickerCatalog";
 import {
   STICKER_PACK_CATALOG,
@@ -256,6 +259,7 @@ function App() {
   const [notice, setNotice] = useState<Notice>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [printProgress, setPrintProgress] = useState(0);
   const [printAnimationFrame, setPrintAnimationFrame] = useState(0);
   const [copies, setCopies] = useState(1);
   const [density, setDensity] = useState(8);
@@ -908,6 +912,7 @@ function App() {
       setNotice({ kind: "error", message: "Discover and connect to a printer first." });
       return false;
     }
+    setPrintProgress(0);
     setIsPrinting(true);
     setNotice({ kind: "info", message: "Preparing thermal bitmap…" });
     try {
@@ -922,7 +927,14 @@ function App() {
           dither,
           invert,
         },
-        () => {},
+        (sent, total) => {
+          const progress = printProgressPercent(sent, total);
+          setPrintProgress(progress);
+          setNotice({
+            kind: "info",
+            message: `Sending label… ${progress}%`,
+          });
+        },
       );
       setNotice({ kind: "success", message: "Label sent to the printer." });
       return true;
@@ -951,6 +963,7 @@ function App() {
       : null,
     isConnecting,
     isPrinting,
+    printProgress,
     webBluetoothSupported,
     iosNeedsBluefy,
   });

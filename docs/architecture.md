@@ -64,6 +64,8 @@ Camera photos and frame layers are locked in Photo Booth so the sticker step
 only exposes movable decorations. Printer connection, media confirmation, and
 copy count stay behind the grown-up control. Changing media refills the locked
 photo, refits the frame, and preserves decoration placement proportionally.
+The print step shows the actual paced BLE send percentage until the job is
+fully delivered.
 
 ## Interface themes
 

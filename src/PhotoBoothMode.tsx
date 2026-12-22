@@ -376,6 +376,35 @@ export function PhotoBoothPaperControls({
   );
 }
 
+export function PhotoBoothPrintProgress({
+  progress,
+}: {
+  progress: number;
+}) {
+  const normalizedProgress = Math.min(
+    100,
+    Math.max(0, Math.round(progress)),
+  );
+  return (
+    <span
+      className="photo-booth-print-progress"
+      role="progressbar"
+      aria-label="Sending photo to printer"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={normalizedProgress}
+      style={{
+        background: `conic-gradient(from -90deg, var(--booth-green) 0 ${normalizedProgress}%, var(--booth-yellow) ${normalizedProgress}% 100%)`,
+      }}
+    >
+      <span className="photo-booth-print-progress-inner">
+        <strong>{normalizedProgress}%</strong>
+        <small>Sending</small>
+      </span>
+    </span>
+  );
+}
+
 export default function PhotoBooth({
   step,
   document,
@@ -413,6 +442,8 @@ export default function PhotoBooth({
   const [grownUpOpen, setGrownUpOpen] = useState(false);
   const [complete, setComplete] = useState(false);
   const currentStepIndex = STEPS.findIndex((candidate) => candidate.id === step);
+  const isPrinting = printState.kind === "printing";
+  const printProgress = isPrinting ? printState.progress : 0;
 
   function goBack() {
     if (currentStepIndex === 0) {
@@ -508,23 +539,33 @@ export default function PhotoBooth({
                 <div className="photo-booth-print-actions">
                   <button
                     type="button"
-                    className="photo-booth-print-button"
+                    className={`photo-booth-print-button ${
+                      isPrinting ? "printing" : ""
+                    }`}
                     aria-label={
-                      printState.action === "print"
+                      isPrinting
+                        ? `Printing photo, ${printProgress}% sent`
+                        : printState.action === "print"
                         ? "Print photo"
                         : "Open grown-up printer setup"
                     }
                     onClick={() => void print()}
-                    disabled={printState.kind === "printing"}
+                    disabled={isPrinting}
                   >
-                    {printState.action === "print" ? <PrinterIcon /> : <LockIcon />}
+                    {isPrinting ? (
+                      <PhotoBoothPrintProgress progress={printProgress} />
+                    ) : printState.action === "print" ? (
+                      <PrinterIcon />
+                    ) : (
+                      <LockIcon />
+                    )}
                   </button>
                   <button
                     type="button"
                     className="photo-booth-restart-button"
                     aria-label="Take another photo"
                     onClick={startOver}
-                    disabled={printState.kind === "printing"}
+                    disabled={isPrinting}
                   >
                     <RestartIcon />
                   </button>
@@ -623,14 +664,23 @@ export default function PhotoBooth({
             ) : null}
 
             {step === "print" ? (
-              <div className="photo-booth-print-message" aria-live="polite">
+              <div
+                className="photo-booth-print-message"
+                aria-live={isPrinting ? "off" : "polite"}
+              >
                 <strong>
-                  {printState.action === "print"
+                  {isPrinting
+                    ? printProgress === 0
+                      ? "Getting your photo ready…"
+                      : `Sending to printer — ${printProgress}%`
+                    : printState.action === "print"
                     ? "Big yellow button = print"
                     : "Ask a grown-up to connect the printer"}
                 </strong>
                 <span>
-                  {printerName
+                  {isPrinting
+                    ? "Keep this screen open until the label is sent."
+                    : printerName
                     ? `${printerName} · ${copies} ${copies === 1 ? "copy" : "copies"}`
                     : "Tap the lock for printer setup."}
                 </span>
