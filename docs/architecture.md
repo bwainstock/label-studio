@@ -16,6 +16,8 @@ selection, or responsive layout.
 | `src/stickerPackCatalog.ts` | pack metadata, stable IDs, and image sources | Validates licensed local packs and resolves SHA-versioned same-origin artwork |
 | `src/offlineCache.ts` | offline preparation state and cache orchestration | Registers the service worker and resumably caches the shell and sticker libraries |
 | `public/service-worker.js` | same-origin cache-first/network-first routing | Serves the editor and sticker assets after connectivity is removed |
+| `src/photoBooth.ts` | photo booth document operations and curated assets | Replaces frames and positions child-friendly sticker choices without creating a second document model |
+| `src/PhotoBoothMode.tsx` | mode chooser and guided photo flow | Presents camera, frame, sticker, preview, and print steps on top of the shared editor and print pipeline |
 | `src/App.tsx` | page UI | Coordinates editor modules, printer connection, preview, and controls |
 
 ## Editor document
@@ -45,6 +47,18 @@ tests on the same seam used by the UI.
 
 Responsive scaling is display-only. Print resolution and layer coordinates must
 remain independent from screen size.
+
+## Photo booth mode
+
+The start screen chooses between the full label editor and Photo Booth. Photo
+Booth fixes the document to 4 × 3-inch landscape media and guides the user
+through camera, frame, sticker, and print steps. It uses the same
+`EditorDocument`, `LabelCanvas`, thermal preview, and Bluetooth print path as
+the full editor.
+
+Camera photos and frame layers are locked in Photo Booth so the sticker step
+only exposes movable decorations. Printer connection, media confirmation, and
+copy count stay behind the grown-up control.
 
 ## Stickers
 

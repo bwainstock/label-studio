@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CameraCaptureModal, {
+  CameraCaptureView,
   cameraErrorMessage,
   cameraPreviewAspectRatio,
   createCameraConstraints,
@@ -34,6 +35,20 @@ describe("camera preview", () => {
 
     expect(markup).toContain('class="camera-shutter-control"');
     expect(markup).toContain('aria-label="Close camera"');
+    expect(markup).toContain('aria-label="Switch camera"');
+    expect(markup).toContain('aria-label="Take photo"');
+  });
+
+  it("provides the same capture controls in photo booth mode", () => {
+    const markup = renderToStaticMarkup(
+      createElement(CameraCaptureView, {
+        presentation: "photo-booth",
+        onCapture: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+
+    expect(markup).toContain('class="photo-booth-shutter"');
     expect(markup).toContain('aria-label="Switch camera"');
     expect(markup).toContain('aria-label="Take photo"');
   });

@@ -6,9 +6,10 @@ export interface CameraCapture {
   naturalHeight: number;
 }
 
-interface CameraCaptureProps {
+export interface CameraCaptureProps {
   onCapture: (capture: CameraCapture) => void;
   onClose: () => void;
+  presentation?: "modal" | "photo-booth";
 }
 
 type CameraFacingMode = "user" | "environment";
@@ -69,9 +70,10 @@ export function cameraErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The camera could not be opened.";
 }
 
-export default function CameraCaptureModal({
+export function CameraCaptureView({
   onCapture,
   onClose,
+  presentation = "modal",
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -201,6 +203,82 @@ export default function CameraCaptureModal({
     );
   }
 
+  if (presentation === "photo-booth") {
+    return (
+      <>
+        <div className="photo-booth-camera-stage">
+          <div
+            className="photo-booth-camera-preview"
+            style={{ aspectRatio: previewAspectRatio }}
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              onLoadedMetadata={(event) => {
+                setPreviewAspectRatio(
+                  cameraPreviewAspectRatio(
+                    event.currentTarget.videoWidth,
+                    event.currentTarget.videoHeight,
+                  ),
+                );
+                setIsReady(true);
+              }}
+            />
+            <span className="photo-booth-face-guide" aria-hidden="true" />
+            <span className="photo-booth-look-here" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="9" cy="10" r="1" />
+                <circle cx="15" cy="10" r="1" />
+                <path d="M8 15c2 2 6 2 8 0" />
+              </svg>
+            </span>
+            {!isReady && !error ? (
+              <span className="camera-status" aria-live="polite">
+                Starting camera…
+              </span>
+            ) : null}
+          </div>
+          {error ? (
+            <div className="photo-booth-camera-error" role="alert">
+              <p>{error}</p>
+              <button type="button" onClick={switchCamera}>
+                Switch camera
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div
+          className="photo-booth-camera-actions"
+          role="group"
+          aria-label="Camera controls"
+        >
+          <span />
+          <button
+            type="button"
+            className="photo-booth-shutter"
+            aria-label={isCapturing ? "Capturing photo" : "Take photo"}
+            onClick={capturePhoto}
+            disabled={!isReady || isCapturing || Boolean(error)}
+          >
+            <span />
+          </button>
+          <button
+            type="button"
+            className="photo-booth-round-control"
+            aria-label="Switch camera"
+            onClick={switchCamera}
+            disabled={isCapturing || (!isReady && !error)}
+          >
+            <SwitchCameraIcon />
+          </button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className="modal-backdrop">
       <section
@@ -306,4 +384,8 @@ export default function CameraCaptureModal({
       </section>
     </div>
   );
+}
+
+export default function CameraCaptureModal(props: CameraCaptureProps) {
+  return <CameraCaptureView {...props} />;
 }

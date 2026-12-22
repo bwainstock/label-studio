@@ -55,9 +55,18 @@ export function useHistoryState<T>(initialValue: T, limit = 60) {
     });
   }, [limit]);
 
+  const resetState = useCallback((value: T) => {
+    setHistory({
+      past: [],
+      present: value,
+      future: [],
+    });
+  }, []);
+
   return {
     state: history.present,
     setState,
+    resetState,
     undo,
     redo,
     canUndo: history.past.length > 0,
