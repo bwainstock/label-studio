@@ -14,6 +14,7 @@ selection, or responsive layout.
 | `src/LabelCanvas.tsx` | `LabelCanvasHandle` and document props | Interactive Konva rendering, graffiti input, selection transforms, snapping, centering, and full-resolution export |
 | `src/stickerCatalog.ts` | sticker lookup and image sources | Unified licensed sticker-pack lookup |
 | `src/stickerPackCatalog.ts` | pack metadata, stable IDs, and image sources | Validates licensed local packs and resolves SHA-versioned same-origin artwork |
+| `src/theme.ts` | theme options and persisted preference helpers | Keeps the original interface as the default and validates locally stored visual theme choices |
 | `src/offlineCache.ts` | offline preparation state and cache orchestration | Registers the service worker and resumably caches the shell and sticker libraries |
 | `public/service-worker.js` | same-origin cache-first/network-first routing | Serves the editor and sticker assets after connectivity is removed |
 | `src/photoBooth.ts` | photo booth document operations and curated assets | Replaces frames and positions child-friendly sticker choices without creating a second document model |
@@ -59,6 +60,13 @@ the full editor.
 Camera photos and frame layers are locked in Photo Booth so the sticker step
 only exposes movable decorations. Printer connection, media confirmation, and
 copy count stay behind the grown-up control.
+
+## Interface themes
+
+The setup panel owns the visual theme preference. `src/theme.ts` defines the
+allowed theme IDs and validates the locally stored choice; `App.tsx` applies the
+active ID to the document root. Theme styles may change presentation only and
+must not alter canvas dimensions, document state, export, or print behavior.
 
 ## Stickers
 

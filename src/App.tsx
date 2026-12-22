@@ -78,6 +78,13 @@ import {
   stickerPackStickerId,
   type StickerPackAsset,
 } from "./stickerPackCatalog";
+import {
+  isThemeId,
+  readStoredTheme,
+  storeTheme,
+  THEMES,
+  type ThemeId,
+} from "./theme";
 import { useHistoryState } from "./useHistoryState";
 
 type Notice = { kind: "success" | "error" | "info"; message: string } | null;
@@ -207,6 +214,9 @@ function App() {
     canRedo,
   } = useHistoryState(initialDocument);
 
+  const [theme, setTheme] = useState<ThemeId>(() =>
+    readStoredTheme(localStorage),
+  );
   const [presetId, setPresetId] = useState("4x6");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
   const [appMode, setAppMode] = useState<AppMode>("choose");
@@ -267,6 +277,11 @@ function App() {
     (appMode === "editor" && showBluefyPrompt) ||
     printWorkflowOpen ||
     showCamera;
+
+  useEffect(() => {
+    globalThis.document.documentElement.dataset.theme = theme;
+    storeTheme(localStorage, theme);
+  }, [theme]);
 
   useEffect(() => {
     const unsubscribe = subscribeOfflineCache(setOfflineCache);
@@ -383,6 +398,8 @@ function App() {
   const layerCountLabel = `${document.layers.length} ${
     document.layers.length === 1 ? "layer" : "layers"
   }`;
+  const selectedTheme =
+    THEMES.find((candidate) => candidate.id === theme) ?? THEMES[0];
 
   useEffect(() => {
     if (graffitiEnabled && (!graffitiLayer || graffitiLayer.locked)) {
@@ -1334,6 +1351,26 @@ function App() {
               </div>
               <span className="layer-count">{layerCountLabel}</span>
             </div>
+            <label>
+              Theme
+              <select
+                name="editor-theme"
+                autoComplete="off"
+                value={theme}
+                onChange={(event) => {
+                  if (isThemeId(event.target.value)) {
+                    setTheme(event.target.value);
+                  }
+                }}
+              >
+                {THEMES.map((option) => (
+                  <option value={option.id} key={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="help-text">{selectedTheme.description}</p>
             <label>
               Standard size
               <select
