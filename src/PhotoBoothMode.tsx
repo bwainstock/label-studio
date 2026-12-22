@@ -2,6 +2,7 @@ import { useState, type ReactNode, type RefObject } from "react";
 import { CameraCaptureView, type CameraCapture } from "./CameraCapture";
 import type { EditorDocument } from "./editorModel";
 import LabelCanvas, { type LabelCanvasHandle } from "./LabelCanvas";
+import type { OfflineCacheState } from "./offlineCache";
 import {
   PHOTO_BOOTH_FRAME_ASSETS,
   PHOTO_BOOTH_STICKER_ASSETS,
@@ -17,6 +18,8 @@ import {
 interface ModeChooserProps {
   onChooseEditor: () => void;
   onChoosePhotoBooth: () => void;
+  offlineLabel: string;
+  offlinePhase: OfflineCacheState["phase"];
 }
 
 interface PhotoBoothProps {
@@ -36,6 +39,8 @@ interface PhotoBoothProps {
   printState: PrintWorkflowState;
   printerName: string | null;
   copies: number;
+  offlineLabel: string;
+  offlinePhase: OfflineCacheState["phase"];
   onDocumentChange: (document: EditorDocument) => void;
   onSelectionChange: (selection: string | null) => void;
   onCapture: (capture: CameraCapture) => void;
@@ -140,6 +145,8 @@ const STEPS: Array<{ id: PhotoBoothStep; icon: () => ReactNode }> = [
 export function ModeChooser({
   onChooseEditor,
   onChoosePhotoBooth,
+  offlineLabel,
+  offlinePhase,
 }: ModeChooserProps) {
   return (
     <main className="mode-chooser">
@@ -189,7 +196,13 @@ export function ModeChooser({
           </span>
         </button>
       </div>
-      <p className="mode-chooser-privacy">Photos stay on this device.</p>
+      <footer className="mode-chooser-footer">
+        <p className="mode-chooser-privacy">Photos stay on this device.</p>
+        <span className={`mode-offline-status ${offlinePhase}`} aria-live="polite">
+          <span aria-hidden="true" />
+          {offlineLabel}
+        </span>
+      </footer>
     </main>
   );
 }
@@ -301,6 +314,8 @@ export default function PhotoBooth({
   printState,
   printerName,
   copies,
+  offlineLabel,
+  offlinePhase,
   onDocumentChange,
   onSelectionChange,
   onCapture,
@@ -356,10 +371,14 @@ export default function PhotoBooth({
         <button
           type="button"
           className="photo-booth-header-control grown-up-control"
-          aria-label="Grown-up settings"
+          aria-label={`Grown-up settings. ${offlineLabel}`}
           onClick={() => setGrownUpOpen(true)}
         >
           <LockIcon />
+          <span
+            className={`photo-booth-offline-dot ${offlinePhase}`}
+            aria-hidden="true"
+          />
         </button>
       </header>
 
@@ -582,6 +601,10 @@ export default function PhotoBooth({
             <div className="photo-booth-setting-row">
               <span>Paper</span>
               <strong>4 × 3 in · landscape</strong>
+            </div>
+            <div className="photo-booth-setting-row">
+              <span>Offline</span>
+              <strong>{offlineLabel}</strong>
             </div>
             <div className="photo-booth-setting-row">
               <span>Copies</span>
