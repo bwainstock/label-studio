@@ -8,6 +8,7 @@ const SHELL_CACHE = "label-studio-shell-v1";
 const STICKER_CACHE = "label-studio-stickers-v1";
 const DOWNLOAD_CONCURRENCY = 6;
 const STORAGE_MARGIN_BYTES = 8 * 1024 * 1024;
+const PERSISTENCE_TIMEOUT_MS = 1500;
 const CONTROL_RELOAD_KEY = "label-studio-service-worker-control-reload";
 
 export type OfflineCacheState =
@@ -136,14 +137,32 @@ async function cacheAppShell() {
   }
 }
 
-async function requestPersistentStorage(): Promise<boolean> {
-  if (!navigator.storage) return false;
-  try {
-    if (await navigator.storage.persisted()) return true;
-    return navigator.storage.persist ? navigator.storage.persist() : false;
-  } catch {
-    return false;
-  }
+export async function requestPersistentStorage(
+  storage: Pick<StorageManager, "persisted" | "persist"> | undefined =
+    navigator.storage,
+  timeoutMs = PERSISTENCE_TIMEOUT_MS,
+): Promise<boolean> {
+  if (!storage) return false;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (persistent: boolean) => {
+      if (settled) return;
+      settled = true;
+      globalThis.clearTimeout(timer);
+      resolve(persistent);
+    };
+    const timer = globalThis.setTimeout(() => finish(false), timeoutMs);
+
+    void storage
+      .persisted()
+      .then((persistent) =>
+        persistent || !storage.persist
+          ? persistent
+          : storage.persist(),
+      )
+      .then(finish, () => finish(false));
+  });
 }
 
 function stickerPackRequestUrl(
