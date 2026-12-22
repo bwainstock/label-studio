@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   findMissingStickerAssets,
+  requestPersistentStorage,
 } from "./offlineCache";
 import type { StickerPackAsset } from "./stickerPackCatalog";
 
@@ -36,5 +37,30 @@ describe("offline sticker selection", () => {
         "https://labels.example",
       ),
     ).toEqual([asset]);
+  });
+
+  describe("persistent storage request", () => {
+    it("uses an existing persistent grant without requesting it again", async () => {
+      let requested = false;
+      const storage = {
+        persisted: async () => true,
+        persist: async () => {
+          requested = true;
+          return true;
+        },
+      };
+
+      await expect(requestPersistentStorage(storage, 20)).resolves.toBe(true);
+      expect(requested).toBe(false);
+    });
+
+    it("continues without persistence when the browser never answers", async () => {
+      const storage = {
+        persisted: () => new Promise<boolean>(() => undefined),
+        persist: async () => true,
+      };
+
+      await expect(requestPersistentStorage(storage, 1)).resolves.toBe(false);
+    });
   });
 });
