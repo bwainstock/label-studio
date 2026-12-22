@@ -127,6 +127,31 @@ export function createLabelFrameLayer(
   };
 }
 
+export function placePhotoInBounds(
+  source: Pick<PhotoLayer, "naturalWidth" | "naturalHeight">,
+  bounds: { width: number; height: number },
+  mode: "fit" | "fill",
+): Pick<PhotoLayer, "x" | "y" | "width" | "height"> {
+  const scale =
+    mode === "fill"
+      ? Math.max(
+          bounds.width / source.naturalWidth,
+          bounds.height / source.naturalHeight,
+        )
+      : Math.min(
+          bounds.width / source.naturalWidth,
+          bounds.height / source.naturalHeight,
+        );
+  const width = source.naturalWidth * scale;
+  const height = source.naturalHeight * scale;
+  return {
+    width,
+    height,
+    x: (bounds.width - width) / 2,
+    y: (bounds.height - height) / 2,
+  };
+}
+
 export function createGraffitiLayer(): GraffitiLayer {
   return {
     ...baseLayer(),

@@ -6,6 +6,7 @@ import CameraCaptureModal, {
   cameraErrorMessage,
   cameraPreviewAspectRatio,
   createCameraConstraints,
+  nextPhotoBoothCountdown,
 } from "./CameraCapture";
 
 describe("camera selection", () => {
@@ -49,8 +50,16 @@ describe("camera preview", () => {
     );
 
     expect(markup).toContain('class="photo-booth-shutter"');
+    expect(markup).toContain('class="photo-booth-camera-controls"');
+    expect(markup).not.toContain('class="photo-booth-camera-actions"');
     expect(markup).toContain('aria-label="Switch camera"');
     expect(markup).toContain('aria-label="Take photo"');
+  });
+
+  it("counts down for three seconds before capture", () => {
+    expect(nextPhotoBoothCountdown(3)).toBe(2);
+    expect(nextPhotoBoothCountdown(2)).toBe(1);
+    expect(nextPhotoBoothCountdown(1)).toBeNull();
   });
 });
 

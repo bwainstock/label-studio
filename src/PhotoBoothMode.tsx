@@ -2,6 +2,10 @@ import { useState, type ReactNode, type RefObject } from "react";
 import { CameraCaptureView, type CameraCapture } from "./CameraCapture";
 import type { EditorDocument } from "./editorModel";
 import LabelCanvas, { type LabelCanvasHandle } from "./LabelCanvas";
+import {
+  LABEL_PRESETS,
+  type Orientation,
+} from "./labelPresets";
 import type { OfflineCacheState } from "./offlineCache";
 import {
   PHOTO_BOOTH_FRAME_ASSETS,
@@ -39,6 +43,9 @@ interface PhotoBoothProps {
   printState: PrintWorkflowState;
   printerName: string | null;
   copies: number;
+  presetId: string;
+  orientation: Orientation;
+  followsDeviceOrientation: boolean;
   offlineLabel: string;
   offlinePhase: OfflineCacheState["phase"];
   onDocumentChange: (document: EditorDocument) => void;
@@ -53,6 +60,8 @@ interface PhotoBoothProps {
   onConnect: () => void;
   onPrint: () => Promise<boolean>;
   onCopiesChange: (copies: number) => void;
+  onPresetChange: (presetId: string) => void;
+  onOrientationChange: (orientation: Orientation) => void;
   onStartOver: () => void;
 }
 
@@ -301,6 +310,72 @@ function FrameChoice({
   );
 }
 
+interface PhotoBoothPaperControlsProps {
+  presetId: string;
+  orientation: Orientation;
+  followsDeviceOrientation: boolean;
+  onPresetChange: (presetId: string) => void;
+  onOrientationChange: (orientation: Orientation) => void;
+}
+
+export function PhotoBoothPaperControls({
+  presetId,
+  orientation,
+  followsDeviceOrientation,
+  onPresetChange,
+  onOrientationChange,
+}: PhotoBoothPaperControlsProps) {
+  return (
+    <>
+      <label className="photo-booth-setting-row photo-booth-paper-size">
+        <span>Paper</span>
+        <select
+          name="photo-booth-label-size"
+          aria-label="Paper size"
+          value={presetId}
+          onChange={(event) => onPresetChange(event.target.value)}
+        >
+          {LABEL_PRESETS.map((preset) => (
+            <option value={preset.id} key={preset.id}>
+              {preset.name} · {preset.note}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="photo-booth-setting-row photo-booth-orientation-row">
+        <span>Orientation</span>
+        <span
+          className="photo-booth-orientation-toggle"
+          role="group"
+          aria-label="Label orientation"
+        >
+          <button
+            type="button"
+            className={orientation === "portrait" ? "active" : ""}
+            aria-pressed={orientation === "portrait"}
+            onClick={() => onOrientationChange("portrait")}
+          >
+            Portrait
+          </button>
+          <button
+            type="button"
+            className={orientation === "landscape" ? "active" : ""}
+            aria-pressed={orientation === "landscape"}
+            onClick={() => onOrientationChange("landscape")}
+          >
+            Landscape
+          </button>
+        </span>
+      </div>
+      {followsDeviceOrientation ? (
+        <p className="photo-booth-setting-detail photo-booth-orientation-detail">
+          Follows this iPad when it rotates.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export default function PhotoBooth({
   step,
   document,
@@ -314,6 +389,9 @@ export default function PhotoBooth({
   printState,
   printerName,
   copies,
+  presetId,
+  orientation,
+  followsDeviceOrientation,
   offlineLabel,
   offlinePhase,
   onDocumentChange,
@@ -328,6 +406,8 @@ export default function PhotoBooth({
   onConnect,
   onPrint,
   onCopiesChange,
+  onPresetChange,
+  onOrientationChange,
   onStartOver,
 }: PhotoBoothProps) {
   const [grownUpOpen, setGrownUpOpen] = useState(false);
@@ -598,10 +678,13 @@ export default function PhotoBooth({
                 {printerName ? "Change printer" : "Connect printer"}
               </button>
             )}
-            <div className="photo-booth-setting-row">
-              <span>Paper</span>
-              <strong>4 × 3 in · landscape</strong>
-            </div>
+            <PhotoBoothPaperControls
+              presetId={presetId}
+              orientation={orientation}
+              followsDeviceOrientation={followsDeviceOrientation}
+              onPresetChange={onPresetChange}
+              onOrientationChange={onOrientationChange}
+            />
             <div className="photo-booth-setting-row">
               <span>Offline</span>
               <strong>{offlineLabel}</strong>

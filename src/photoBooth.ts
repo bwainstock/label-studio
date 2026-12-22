@@ -1,6 +1,7 @@
 import {
   createLabelFrameLayer,
   createStickerLayer,
+  placePhotoInBounds,
   type EditorDocument,
   type StickerLayer,
 } from "./editorModel";
@@ -13,7 +14,7 @@ import {
 
 export type PhotoBoothStep = "camera" | "frame" | "stickers" | "print";
 
-export const PHOTO_BOOTH_PRESET_ID = "4x3";
+export const PHOTO_BOOTH_DEFAULT_PRESET_ID = "4x3";
 
 const CURATED_STICKER_IDS = new Set([
   "nature-nature-1",
@@ -62,6 +63,68 @@ export function replacePhotoBoothFrame(
   const frame = createLabelFrameLayer(stickerId, width, height);
   frame.locked = true;
   return { layers: [...layers, frame] };
+}
+
+export function resizePhotoBoothDocument(
+  document: EditorDocument,
+  previousBounds: { width: number; height: number },
+  nextBounds: { width: number; height: number },
+): EditorDocument {
+  if (
+    document.layers.length === 0 ||
+    previousBounds.width <= 0 ||
+    previousBounds.height <= 0 ||
+    (previousBounds.width === nextBounds.width &&
+      previousBounds.height === nextBounds.height)
+  ) {
+    return document;
+  }
+
+  const widthRatio = nextBounds.width / previousBounds.width;
+  const heightRatio = nextBounds.height / previousBounds.height;
+  const decorationScale = Math.min(widthRatio, heightRatio);
+  let changed = false;
+  const layers = document.layers.map((layer) => {
+    if (layer.kind === "photo") {
+      changed = true;
+      return {
+        ...layer,
+        ...placePhotoInBounds(layer, nextBounds, "fill"),
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+      };
+    }
+
+    if (layer.kind === "sticker" && isFrameSticker(layer)) {
+      changed = true;
+      return {
+        ...layer,
+        x: 0,
+        y: 0,
+        width: nextBounds.width,
+        height: nextBounds.height,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+      };
+    }
+
+    if (layer.kind === "sticker") {
+      changed = true;
+      return {
+        ...layer,
+        x: layer.x * widthRatio,
+        y: layer.y * heightRatio,
+        scaleX: layer.scaleX * decorationScale,
+        scaleY: layer.scaleY * decorationScale,
+      };
+    }
+
+    return layer;
+  });
+
+  return changed ? { layers } : document;
 }
 
 const STICKER_POSITIONS = [
