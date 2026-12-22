@@ -22,7 +22,7 @@ html[data-theme="cyber-diary"] body {
   background-size: 24px 24px;
 }
 
-html[data-theme="cyber-diary"] main {
+html[data-theme="cyber-diary"] main:not(.mode-chooser):not(.photo-booth) {
   width: min(100%, 96rem);
   margin: 0 auto;
   background: #c9c5d8;
@@ -564,7 +564,7 @@ html[data-theme="cyber-diary"] .notice {
 }
 
 @media (max-width: 740px) {
-  html[data-theme="cyber-diary"] main {
+  html[data-theme="cyber-diary"] main:not(.mode-chooser):not(.photo-booth) {
     border: 0;
   }
 

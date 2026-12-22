@@ -22,7 +22,7 @@ html[data-theme="pet-park"] body {
   background-size: 180px 110px;
 }
 
-html[data-theme="pet-park"] main {
+html[data-theme="pet-park"] main:not(.mode-chooser):not(.photo-booth) {
   width: min(100%, 98rem);
   margin: 0 auto;
   background: #8bd7e9;
@@ -515,7 +515,7 @@ html[data-theme="pet-park"] .notice {
 }
 
 @media (max-width: 740px) {
-  html[data-theme="pet-park"] main {
+  html[data-theme="pet-park"] main:not(.mode-chooser):not(.photo-booth) {
     border: 0;
   }
 

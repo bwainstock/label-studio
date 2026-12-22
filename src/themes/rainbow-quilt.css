@@ -22,7 +22,7 @@ html[data-theme="rainbow-quilt"] body {
   background-size: 76px 54px;
 }
 
-html[data-theme="rainbow-quilt"] main {
+html[data-theme="rainbow-quilt"] main:not(.mode-chooser):not(.photo-booth) {
   width: min(100%, 96rem);
   margin: 0 auto;
   background: #233d83;
@@ -509,7 +509,7 @@ html[data-theme="rainbow-quilt"] .notice {
 }
 
 @media (max-width: 740px) {
-  html[data-theme="rainbow-quilt"] main {
+  html[data-theme="rainbow-quilt"] main:not(.mode-chooser):not(.photo-booth) {
     border: 0;
   }
 

@@ -12,6 +12,7 @@ import LabelCanvas, {
 import CameraCaptureModal, {
   type CameraCapture,
 } from "./CameraCapture";
+import PhotoBooth, { ModeChooser } from "./PhotoBoothMode";
 import { needsBluefy } from "./browserSupport";
 import {
   appendGraffitiGesture,
@@ -55,6 +56,14 @@ import {
   type QuickStartTemplate,
 } from "./quickStartTemplates";
 import {
+  createPhotoBoothSticker,
+  isFrameSticker,
+  PHOTO_BOOTH_PRESET_ID,
+  replacePhotoBoothFrame,
+  selectedPhotoBoothFrameId,
+  type PhotoBoothStep,
+} from "./photoBooth";
+import {
   createThermalPreviewCanvas,
   discoverPrinter,
   isWebBluetoothSupported,
@@ -67,6 +76,7 @@ import {
   STICKER_PACK_CATALOG,
   stickerPackAssetSource,
   stickerPackStickerId,
+  type StickerPackAsset,
 } from "./stickerPackCatalog";
 import {
   isThemeId,
@@ -78,6 +88,7 @@ import {
 import { useHistoryState } from "./useHistoryState";
 
 type Notice = { kind: "success" | "error" | "info"; message: string } | null;
+type AppMode = "choose" | "editor" | "photo-booth";
 
 const BLUEFY_APP_STORE_URL =
   "https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055";
@@ -196,6 +207,7 @@ function App() {
   const {
     state: document,
     setState: setDocument,
+    resetState: resetDocument,
     undo,
     redo,
     canUndo,
@@ -207,6 +219,9 @@ function App() {
   );
   const [presetId, setPresetId] = useState("4x6");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
+  const [appMode, setAppMode] = useState<AppMode>("choose");
+  const [photoBoothStep, setPhotoBoothStep] =
+    useState<PhotoBoothStep>("camera");
   const [showQuickStart, setShowQuickStart] = useState(true);
   const [selection, setSelection] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolId>("text");
@@ -258,7 +273,10 @@ function App() {
   const [showBluefyPrompt, setShowBluefyPrompt] = useState(
     () => iosNeedsBluefy && localStorage.getItem("bluefy-prompt-dismissed") !== "true",
   );
-  const modalOpen = showBluefyPrompt || printWorkflowOpen || showCamera;
+  const modalOpen =
+    (appMode === "editor" && showBluefyPrompt) ||
+    printWorkflowOpen ||
+    showCamera;
 
   useEffect(() => {
     globalThis.document.documentElement.dataset.theme = theme;
@@ -335,6 +353,8 @@ function App() {
   const stageHeight = designDimensions.heightMm * EDITOR_PIXELS_PER_MM;
   const selectedLayer =
     document.layers.find((layer) => layer.id === selection) ?? null;
+  const selectedPhotoBoothDecoration =
+    selectedLayer?.kind === "sticker" && !isFrameSticker(selectedLayer);
   const photoLayer =
     document.layers.find((layer): layer is PhotoLayer => layer.kind === "photo") ??
     null;
@@ -551,6 +571,94 @@ function App() {
     setShowCamera(false);
   }
 
+  function chooseEditorMode() {
+    resetDocument(createQuickStartDocument("blank", 0, 0));
+    setPresetId("4x6");
+    setOrientation("portrait");
+    setSelection(null);
+    setShowQuickStart(true);
+    setThermalPreview(null);
+    setAppMode("editor");
+  }
+
+  function choosePhotoBoothMode() {
+    resetDocument({ layers: [] });
+    setPresetId(PHOTO_BOOTH_PRESET_ID);
+    setOrientation("landscape");
+    setSelection(null);
+    setShowQuickStart(false);
+    setThermalPreview(null);
+    setPhotoBoothStep("camera");
+    setAppMode("photo-booth");
+  }
+
+  function handlePhotoBoothCapture(capture: CameraCapture) {
+    const photo = createPhotoLayer(
+      capture.src,
+      capture.naturalWidth,
+      capture.naturalHeight,
+      placePhoto(
+        {
+          naturalWidth: capture.naturalWidth,
+          naturalHeight: capture.naturalHeight,
+        },
+        "fill",
+      ),
+    );
+    photo.locked = true;
+    resetDocument({ layers: [photo] });
+    setSelection(null);
+    setPhotoBoothStep("frame");
+  }
+
+  function choosePhotoBoothFrame(stickerId: string | null) {
+    setDocument((current) =>
+      replacePhotoBoothFrame(current, stickerId, stageWidth, stageHeight),
+    );
+    setSelection(null);
+  }
+
+  function addPhotoBoothSticker(asset: StickerPackAsset) {
+    setDocument((current) => {
+      const decorationCount = current.layers.filter(
+        (layer) => layer.kind === "sticker" && !isFrameSticker(layer),
+      ).length;
+      const layer = createPhotoBoothSticker(
+        asset,
+        decorationCount,
+        stageWidth,
+        stageHeight,
+      );
+      const frameIndex = current.layers.findIndex(
+        (candidate) =>
+          candidate.kind === "sticker" && isFrameSticker(candidate),
+      );
+      const layers = [...current.layers];
+      layers.splice(frameIndex >= 0 ? frameIndex : layers.length, 0, layer);
+      setSelection(layer.id);
+      return { layers };
+    });
+  }
+
+  function deletePhotoBoothSelection() {
+    if (!selectedPhotoBoothDecoration || !selection) return;
+    setDocument((current) => removeLayer(current, selection));
+    setSelection(null);
+  }
+
+  function preparePhotoBoothPrint() {
+    setSelection(null);
+    updateThermalPreview();
+    setPhotoBoothStep("print");
+  }
+
+  function startPhotoBoothOver() {
+    resetDocument({ layers: [] });
+    setSelection(null);
+    setThermalPreview(null);
+    setPhotoBoothStep("camera");
+  }
+
   function reframePhoto(mode: "fit" | "fill") {
     if (!photoLayer) return;
     setDocument((current) =>
@@ -761,10 +869,10 @@ function App() {
     window.requestAnimationFrame(() => printTriggerRef.current?.focus());
   }
 
-  async function handlePrint() {
+  async function handlePrint(): Promise<boolean> {
     if (!connection) {
       setNotice({ kind: "error", message: "Discover and connect to a printer first." });
-      return;
+      return false;
     }
     setIsPrinting(true);
     setNotice({ kind: "info", message: "Preparing thermal bitmap…" });
@@ -783,11 +891,13 @@ function App() {
         () => {},
       );
       setNotice({ kind: "success", message: "Label sent to the printer." });
+      return true;
     } catch (error) {
       setNotice({
         kind: "error",
         message: error instanceof Error ? error.message : "Printing failed.",
       });
+      return false;
     } finally {
       setIsPrinting(false);
     }
@@ -830,6 +940,47 @@ function App() {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [isPrinting, printWorkflowOpen]);
+
+  if (appMode === "choose") {
+    return (
+      <ModeChooser
+        onChooseEditor={chooseEditorMode}
+        onChoosePhotoBooth={choosePhotoBoothMode}
+      />
+    );
+  }
+
+  if (appMode === "photo-booth") {
+    return (
+      <PhotoBooth
+        step={photoBoothStep}
+        document={document}
+        widthMm={designDimensions.widthMm}
+        heightMm={designDimensions.heightMm}
+        canvasRef={canvasRef}
+        selection={selection}
+        selectedFrameId={selectedPhotoBoothFrameId(document)}
+        selectedDecoration={Boolean(selectedPhotoBoothDecoration)}
+        thermalPreview={thermalPreview}
+        printState={printWorkflowState}
+        printerName={connection?.device.name ?? null}
+        copies={copies}
+        onDocumentChange={setDocument}
+        onSelectionChange={setSelection}
+        onCapture={handlePhotoBoothCapture}
+        onExit={() => setAppMode("choose")}
+        onStepChange={setPhotoBoothStep}
+        onChooseFrame={choosePhotoBoothFrame}
+        onAddSticker={addPhotoBoothSticker}
+        onDeleteSelected={deletePhotoBoothSelection}
+        onPreparePrint={preparePhotoBoothPrint}
+        onConnect={() => void handleDiscover()}
+        onPrint={handlePrint}
+        onCopiesChange={setCopies}
+        onStartOver={startPhotoBoothOver}
+      />
+    );
+  }
 
   return (
     <>
