@@ -1,7 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ModeChooser } from "./PhotoBoothMode";
+import {
+  ModeChooser,
+  PhotoBoothPaperControls,
+} from "./PhotoBoothMode";
 
 describe("start mode chooser", () => {
   it("offers the full editor and the child-focused photo booth", () => {
@@ -19,5 +22,26 @@ describe("start mode chooser", () => {
     expect(markup).toContain("Photo Booth");
     expect(markup).toContain("Photos stay on this device.");
     expect(markup).toContain("Ready offline");
+  });
+});
+
+describe("photo booth paper controls", () => {
+  it("offers standard sizes and both label orientations", () => {
+    const markup = renderToStaticMarkup(
+      createElement(PhotoBoothPaperControls, {
+        presetId: "4x6",
+        orientation: "portrait",
+        followsDeviceOrientation: true,
+        onPresetChange: () => undefined,
+        onOrientationChange: () => undefined,
+      }),
+    );
+
+    expect(markup).toContain('name="photo-booth-label-size"');
+    expect(markup).toContain("Shipping");
+    expect(markup).toContain("Portrait");
+    expect(markup).toContain("Landscape");
+    expect(markup).toContain("Follows this iPad when it rotates.");
+    expect(markup).toContain('aria-pressed="true"');
   });
 });

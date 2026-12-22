@@ -52,14 +52,18 @@ remain independent from screen size.
 ## Photo booth mode
 
 The start screen chooses between the full label editor and Photo Booth. Photo
-Booth fixes the document to 4 × 3-inch landscape media and guides the user
-through camera, frame, sticker, and print steps. It uses the same
-`EditorDocument`, `LabelCanvas`, thermal preview, and Bluetooth print path as
-the full editor.
+Booth starts with 4 × 3-inch media and guides the user through camera, frame,
+sticker, and print steps. The grown-up setup can change the standard media size
+and design orientation. On iPad, entering Photo Booth and rotating the viewport
+updates the design orientation to match. It uses the same `EditorDocument`,
+`LabelCanvas`, thermal preview, and Bluetooth print path as the full editor.
+The camera fills its stage, with floating capture controls and a three-second
+countdown before each photo.
 
 Camera photos and frame layers are locked in Photo Booth so the sticker step
 only exposes movable decorations. Printer connection, media confirmation, and
-copy count stay behind the grown-up control.
+copy count stay behind the grown-up control. Changing media refills the locked
+photo, refits the frame, and preserves decoration placement proportionally.
 
 ## Interface themes
 

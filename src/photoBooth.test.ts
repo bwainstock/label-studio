@@ -9,6 +9,7 @@ import {
   PHOTO_BOOTH_FRAME_ASSETS,
   PHOTO_BOOTH_STICKER_ASSETS,
   replacePhotoBoothFrame,
+  resizePhotoBoothDocument,
   selectedPhotoBoothFrameId,
 } from "./photoBooth";
 import { stickerPackStickerId } from "./stickerPackCatalog";
@@ -70,5 +71,69 @@ describe("photo booth stickers", () => {
     expect(first.x).not.toBe(second.x);
     expect(first.y).not.toBe(second.y);
     expect(first.stickerId).not.toBe(second.stickerId);
+  });
+});
+
+describe("photo booth media changes", () => {
+  it("refills the photo, refits the frame, and scales decorations proportionally", () => {
+    const photo = createPhotoLayer("blob:photo", 1200, 900, {
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 300,
+    });
+    photo.locked = true;
+    const decoration = createStickerLayer(
+      stickerPackStickerId(PHOTO_BOOTH_STICKER_ASSETS[0]),
+    );
+    decoration.x = 100;
+    decoration.y = 75;
+    decoration.scaleX = 1.2;
+    decoration.scaleY = 0.8;
+    const frameId = stickerPackStickerId(PHOTO_BOOTH_FRAME_ASSETS[0]);
+    const framed = replacePhotoBoothFrame(
+      { layers: [photo, decoration] },
+      frameId,
+      400,
+      300,
+    );
+
+    const resized = resizePhotoBoothDocument(
+      framed,
+      { width: 400, height: 300 },
+      { width: 300, height: 400 },
+    );
+    const resizedPhoto = resized.layers.find((layer) => layer.kind === "photo");
+    const resizedDecoration = resized.layers.find(
+      (layer) => layer.id === decoration.id,
+    );
+    const resizedFrame = resized.layers.find(
+      (layer) => layer.kind === "sticker" && layer.stickerId === frameId,
+    );
+
+    expect(resizedPhoto).toMatchObject({
+      x: expect.closeTo(-116.67, 2),
+      y: 0,
+      width: expect.closeTo(533.33, 2),
+      height: 400,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      locked: true,
+    });
+    expect(resizedDecoration).toMatchObject({
+      x: 75,
+      y: 100,
+    });
+    expect(resizedDecoration?.scaleX).toBeCloseTo(0.9);
+    expect(resizedDecoration?.scaleY).toBeCloseTo(0.6);
+    expect(resizedFrame).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 400,
+      scaleX: 1,
+      scaleY: 1,
+    });
   });
 });

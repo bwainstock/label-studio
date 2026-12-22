@@ -14,6 +14,12 @@ export interface CameraCaptureProps {
 
 type CameraFacingMode = "user" | "environment";
 
+export function nextPhotoBoothCountdown(
+  current: number,
+): number | null {
+  return current > 1 ? current - 1 : null;
+}
+
 function CloseIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -84,6 +90,7 @@ export function CameraCaptureView({
   );
   const [isReady, setIsReady] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const stopCamera = useCallback(() => {
@@ -143,6 +150,16 @@ export function CameraCaptureView({
   }, []);
 
   useEffect(() => {
+    if (countdown === null) return;
+    const timer = window.setTimeout(() => {
+      const nextCountdown = nextPhotoBoothCountdown(countdown);
+      setCountdown(nextCountdown);
+      if (nextCountdown === null) capturePhoto();
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
+
+  useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         stopCamera();
@@ -162,6 +179,10 @@ export function CameraCaptureView({
     setFacingMode((current) =>
       current === "user" ? "environment" : "user",
     );
+  }
+
+  function startPhotoBoothCountdown() {
+    setCountdown(3);
   }
 
   function capturePhoto() {
@@ -241,6 +262,16 @@ export function CameraCaptureView({
               </span>
             ) : null}
           </div>
+          {countdown !== null ? (
+            <div
+              className="photo-booth-countdown"
+              role="status"
+              aria-live="assertive"
+              aria-atomic="true"
+            >
+              <span key={countdown}>{countdown}</span>
+            </div>
+          ) : null}
           {error ? (
             <div className="photo-booth-camera-error" role="alert">
               <p>{error}</p>
@@ -249,31 +280,46 @@ export function CameraCaptureView({
               </button>
             </div>
           ) : null}
-        </div>
-        <div
-          className="photo-booth-camera-actions"
-          role="group"
-          aria-label="Camera controls"
-        >
-          <span />
-          <button
-            type="button"
-            className="photo-booth-shutter"
-            aria-label={isCapturing ? "Capturing photo" : "Take photo"}
-            onClick={capturePhoto}
-            disabled={!isReady || isCapturing || Boolean(error)}
+          <div
+            className="photo-booth-camera-controls"
+            role="group"
+            aria-label="Camera controls"
           >
             <span />
-          </button>
-          <button
-            type="button"
-            className="photo-booth-round-control"
-            aria-label="Switch camera"
-            onClick={switchCamera}
-            disabled={isCapturing || (!isReady && !error)}
-          >
-            <SwitchCameraIcon />
-          </button>
+            <button
+              type="button"
+              className="photo-booth-shutter"
+              aria-label={
+                countdown !== null
+                  ? `Taking photo in ${countdown}`
+                  : isCapturing
+                    ? "Capturing photo"
+                    : "Take photo"
+              }
+              onClick={startPhotoBoothCountdown}
+              disabled={
+                !isReady ||
+                isCapturing ||
+                countdown !== null ||
+                Boolean(error)
+              }
+            >
+              <span />
+            </button>
+            <button
+              type="button"
+              className="photo-booth-round-control"
+              aria-label="Switch camera"
+              onClick={switchCamera}
+              disabled={
+                isCapturing ||
+                countdown !== null ||
+                (!isReady && !error)
+              }
+            >
+              <SwitchCameraIcon />
+            </button>
+          </div>
         </div>
       </>
     );

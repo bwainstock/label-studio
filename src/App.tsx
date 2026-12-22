@@ -13,7 +13,11 @@ import CameraCaptureModal, {
   type CameraCapture,
 } from "./CameraCapture";
 import PhotoBooth, { ModeChooser } from "./PhotoBoothMode";
-import { needsBluefy } from "./browserSupport";
+import {
+  getViewportOrientation,
+  isIpadDevice,
+  needsBluefy,
+} from "./browserSupport";
 import {
   appendGraffitiGesture,
   clearGraffitiLayer,
@@ -28,6 +32,7 @@ import {
   EditorLayer,
   layerDisplayName,
   moveLayer,
+  placePhotoInBounds,
   PhotoLayer,
   removeLayer,
   updateLayer,
@@ -58,8 +63,9 @@ import {
 import {
   createPhotoBoothSticker,
   isFrameSticker,
-  PHOTO_BOOTH_PRESET_ID,
+  PHOTO_BOOTH_DEFAULT_PRESET_ID,
   replacePhotoBoothFrame,
+  resizePhotoBoothDocument,
   selectedPhotoBoothFrameId,
   type PhotoBoothStep,
 } from "./photoBooth";
@@ -262,12 +268,14 @@ function App() {
   const printTriggerRef = useRef<HTMLButtonElement>(null);
   const printWorkflowHeadingRef = useRef<HTMLHeadingElement>(null);
 
+  const browserIdentity = {
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    maxTouchPoints: navigator.maxTouchPoints,
+  };
+  const ipadDevice = isIpadDevice(browserIdentity);
   const iosNeedsBluefy = needsBluefy(
-    {
-      userAgent: navigator.userAgent,
-      platform: navigator.platform,
-      maxTouchPoints: navigator.maxTouchPoints,
-    },
+    browserIdentity,
     isWebBluetoothSupported(),
   );
   const [showBluefyPrompt, setShowBluefyPrompt] = useState(
@@ -340,6 +348,18 @@ function App() {
     return () => window.removeEventListener("keydown", closeMobileSheet);
   }, [mobileTool]);
 
+  useEffect(() => {
+    if (appMode !== "photo-booth" || !ipadDevice) return;
+    const syncOrientation = () => {
+      setOrientation(
+        getViewportOrientation(window.innerWidth, window.innerHeight),
+      );
+    };
+    syncOrientation();
+    window.addEventListener("resize", syncOrientation);
+    return () => window.removeEventListener("resize", syncOrientation);
+  }, [appMode, ipadDevice]);
+
   const preset = LABEL_PRESETS.find((candidate) => candidate.id === presetId)!;
   const mediaDimensions = useMemo(
     () => ({ widthMm: preset.widthMm, heightMm: preset.heightMm }),
@@ -351,6 +371,10 @@ function App() {
   );
   const stageWidth = designDimensions.widthMm * EDITOR_PIXELS_PER_MM;
   const stageHeight = designDimensions.heightMm * EDITOR_PIXELS_PER_MM;
+  const previousCanvasBoundsRef = useRef({
+    width: stageWidth,
+    height: stageHeight,
+  });
   const selectedLayer =
     document.layers.find((layer) => layer.id === selection) ?? null;
   const selectedPhotoBoothDecoration =
@@ -424,6 +448,22 @@ function App() {
   }, [modalOpen, redo, undo]);
 
   useEffect(() => {
+    const previousBounds = previousCanvasBoundsRef.current;
+    const nextBounds = { width: stageWidth, height: stageHeight };
+    const dimensionsChanged =
+      previousBounds.width !== nextBounds.width ||
+      previousBounds.height !== nextBounds.height;
+    previousCanvasBoundsRef.current = nextBounds;
+
+    if (appMode === "photo-booth" && dimensionsChanged) {
+      setDocument((current) =>
+        resizePhotoBoothDocument(current, previousBounds, nextBounds),
+      );
+      setSelection(null);
+      setThermalPreview(null);
+      return;
+    }
+
     setDocument((current) => {
       let changed = false;
       const layers = current.layers.map((layer) => {
@@ -454,7 +494,7 @@ function App() {
       });
       return changed ? { layers } : current;
     });
-  }, [setDocument, stageHeight, stageWidth]);
+  }, [appMode, setDocument, stageHeight, stageWidth]);
 
   useEffect(() => {
     if (!selection || modalOpen) return;
@@ -503,24 +543,6 @@ function App() {
     modalOpen,
   ]);
 
-  function placePhoto(
-    source: Pick<PhotoLayer, "naturalWidth" | "naturalHeight">,
-    mode: "fit" | "fill",
-  ): Pick<PhotoLayer, "x" | "y" | "width" | "height"> {
-    const scale =
-      mode === "fill"
-        ? Math.max(stageWidth / source.naturalWidth, stageHeight / source.naturalHeight)
-        : Math.min(stageWidth / source.naturalWidth, stageHeight / source.naturalHeight);
-    const width = source.naturalWidth * scale;
-    const height = source.naturalHeight * scale;
-    return {
-      width,
-      height,
-      x: (stageWidth - width) / 2,
-      y: (stageHeight - height) / 2,
-    };
-  }
-
   function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -546,7 +568,11 @@ function App() {
       src,
       naturalWidth,
       naturalHeight,
-      placePhoto({ naturalWidth, naturalHeight }, "fill"),
+      placePhotoInBounds(
+        { naturalWidth, naturalHeight },
+        { width: stageWidth, height: stageHeight },
+        "fill",
+      ),
     );
     setDocument((current) => ({
       layers: [
@@ -583,8 +609,12 @@ function App() {
 
   function choosePhotoBoothMode() {
     resetDocument({ layers: [] });
-    setPresetId(PHOTO_BOOTH_PRESET_ID);
-    setOrientation("landscape");
+    setPresetId(PHOTO_BOOTH_DEFAULT_PRESET_ID);
+    setOrientation(
+      ipadDevice
+        ? getViewportOrientation(window.innerWidth, window.innerHeight)
+        : "landscape",
+    );
     setSelection(null);
     setShowQuickStart(false);
     setThermalPreview(null);
@@ -597,11 +627,12 @@ function App() {
       capture.src,
       capture.naturalWidth,
       capture.naturalHeight,
-      placePhoto(
+      placePhotoInBounds(
         {
           naturalWidth: capture.naturalWidth,
           naturalHeight: capture.naturalHeight,
         },
+        { width: stageWidth, height: stageHeight },
         "fill",
       ),
     );
@@ -648,7 +679,6 @@ function App() {
 
   function preparePhotoBoothPrint() {
     setSelection(null);
-    updateThermalPreview();
     setPhotoBoothStep("print");
   }
 
@@ -663,7 +693,11 @@ function App() {
     if (!photoLayer) return;
     setDocument((current) =>
       updateLayer(current, photoLayer.id, {
-        ...placePhoto(photoLayer, mode),
+        ...placePhotoInBounds(
+          photoLayer,
+          { width: stageWidth, height: stageHeight },
+          mode,
+        ),
         rotation: 0,
         scaleX: 1,
         scaleY: 1,
@@ -933,6 +967,21 @@ function App() {
   }, [dither, invert, printWorkflowOpen, threshold]);
 
   useEffect(() => {
+    if (appMode !== "photo-booth" || photoBoothStep !== "print") return;
+    const frame = window.requestAnimationFrame(updateThermalPreview);
+    return () => window.cancelAnimationFrame(frame);
+  }, [
+    appMode,
+    dither,
+    document,
+    invert,
+    photoBoothStep,
+    stageHeight,
+    stageWidth,
+    threshold,
+  ]);
+
+  useEffect(() => {
     if (!printWorkflowOpen || isPrinting) return;
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") closePrintWorkflow();
@@ -967,6 +1016,9 @@ function App() {
         printState={printWorkflowState}
         printerName={connection?.device.name ?? null}
         copies={copies}
+        presetId={presetId}
+        orientation={orientation}
+        followsDeviceOrientation={ipadDevice}
         offlineLabel={offlineCacheLabel(offlineCache)}
         offlinePhase={offlineCache.phase}
         onDocumentChange={setDocument}
@@ -981,6 +1033,8 @@ function App() {
         onConnect={() => void handleDiscover()}
         onPrint={handlePrint}
         onCopiesChange={setCopies}
+        onPresetChange={setPresetId}
+        onOrientationChange={setOrientation}
         onStartOver={startPhotoBoothOver}
       />
     );
