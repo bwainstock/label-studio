@@ -2475,11 +2475,13 @@ input[type="checkbox"] {
 }
 
 .photo-booth-print-button {
+  position: relative;
   display: grid;
   width: min(16.25rem, 24vw);
   min-width: 11.5rem;
   aspect-ratio: 1;
   place-items: center;
+  overflow: hidden;
   color: var(--booth-ink);
   background: var(--booth-yellow);
   border: 7px solid var(--booth-ink);
@@ -2492,6 +2494,11 @@ input[type="checkbox"] {
   box-shadow: 0 0.3rem 0 var(--booth-ink);
 }
 
+.photo-booth-print-button.printing:disabled {
+  cursor: progress;
+  opacity: 1;
+}
+
 .photo-booth-print-button svg {
   width: 52%;
   fill: none;
@@ -2499,6 +2506,45 @@ input[type="checkbox"] {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.8;
+}
+
+.photo-booth-print-progress {
+  display: grid;
+  width: 78%;
+  aspect-ratio: 1;
+  padding: 0.5rem;
+  place-items: center;
+  border: 4px solid var(--booth-ink);
+  border-radius: 50%;
+}
+
+.photo-booth-print-progress-inner {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-content: center;
+  color: var(--booth-ink);
+  text-align: center;
+  background: var(--booth-paper);
+  border: 4px solid var(--booth-ink);
+  border-radius: 50%;
+}
+
+.photo-booth-print-progress strong,
+.photo-booth-print-progress small {
+  display: block;
+}
+
+.photo-booth-print-progress strong {
+  font-family: "Arial Rounded MT Bold", "Avenir Next", ui-rounded, sans-serif;
+  font-size: clamp(1.8rem, 4vw, 3.5rem);
+  line-height: 1;
+}
+
+.photo-booth-print-progress small {
+  margin-top: 0.35rem;
+  font-size: clamp(0.72rem, 1.4vw, 1rem);
+  font-weight: 850;
 }
 
 .photo-booth-restart-button {

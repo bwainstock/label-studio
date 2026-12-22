@@ -28,20 +28,28 @@ export type PrintWorkflowState =
       title: string;
       detail: string;
       action: null;
+      progress: number;
     };
 
 interface PrintWorkflowStateInput {
   connectedPrinterName?: string | null;
   isConnecting: boolean;
   isPrinting: boolean;
+  printProgress: number;
   webBluetoothSupported: boolean;
   iosNeedsBluefy: boolean;
+}
+
+export function printProgressPercent(sent: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((sent / total) * 100)));
 }
 
 export function getPrintWorkflowState({
   connectedPrinterName,
   isConnecting,
   isPrinting,
+  printProgress,
   webBluetoothSupported,
   iosNeedsBluefy,
 }: PrintWorkflowStateInput): PrintWorkflowState {
@@ -64,11 +72,13 @@ export function getPrintWorkflowState({
   }
 
   if (isPrinting) {
+    const progress = Math.min(100, Math.max(0, Math.round(printProgress)));
     return {
       kind: "printing",
-      title: "Sending label",
+      title: progress === 0 ? "Preparing label" : `Sending label — ${progress}%`,
       detail: `Keep ${connectedPrinterName ?? "the printer"} nearby and this page open.`,
       action: null,
+      progress,
     };
   }
 

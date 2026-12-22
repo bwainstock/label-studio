@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { getPrintWorkflowState } from "./printWorkflow";
+import {
+  getPrintWorkflowState,
+  printProgressPercent,
+} from "./printWorkflow";
 
 const baseInput = {
   connectedPrinterName: null,
   isConnecting: false,
   isPrinting: false,
+  printProgress: 0,
   webBluetoothSupported: true,
   iosNeedsBluefy: false,
 };
@@ -67,7 +71,22 @@ describe("getPrintWorkflowState", () => {
         ...baseInput,
         connectedPrinterName: "PL70e-BT",
         isPrinting: true,
+        printProgress: 47,
       }),
-    ).toMatchObject({ kind: "printing", action: null });
+    ).toMatchObject({
+      kind: "printing",
+      title: "Sending label — 47%",
+      action: null,
+      progress: 47,
+    });
+  });
+});
+
+describe("print progress", () => {
+  it("converts byte progress to a bounded percentage", () => {
+    expect(printProgressPercent(0, 0)).toBe(0);
+    expect(printProgressPercent(500, 1000)).toBe(50);
+    expect(printProgressPercent(1200, 1000)).toBe(100);
+    expect(printProgressPercent(-100, 1000)).toBe(0);
   });
 });

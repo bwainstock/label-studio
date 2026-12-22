@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   ModeChooser,
   PhotoBoothPaperControls,
+  PhotoBoothPrintProgress,
 } from "./PhotoBoothMode";
 
 describe("start mode chooser", () => {
@@ -43,5 +44,20 @@ describe("photo booth paper controls", () => {
     expect(markup).toContain("Landscape");
     expect(markup).toContain("Follows this iPad when it rotates.");
     expect(markup).toContain('aria-pressed="true"');
+  });
+});
+
+describe("photo booth print progress", () => {
+  it("shows the percentage sent to the printer", () => {
+    const markup = renderToStaticMarkup(
+      createElement(PhotoBoothPrintProgress, {
+        progress: 42,
+      }),
+    );
+
+    expect(markup).toContain('role="progressbar"');
+    expect(markup).toContain('aria-valuenow="42"');
+    expect(markup).toContain("42%");
+    expect(markup).toContain("Sending");
   });
 });
