@@ -49,6 +49,10 @@ tests on the same seam used by the UI.
 Responsive scaling is display-only. Print resolution and layer coordinates must
 remain independent from screen size.
 
+On phones, the editor is a fixed viewport shell. Opening Setup, Add, or Layers
+resizes the canvas into a persistent preview dock above the scrolling tool
+sheet, so the complete label remains visible and the page itself never scrolls.
+
 ## Photo booth mode
 
 The start screen chooses between the full label editor and Photo Booth. Photo
