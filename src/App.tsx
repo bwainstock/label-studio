@@ -1377,7 +1377,7 @@ function App() {
 
       <div
         id="editor-workspace"
-        className="workspace"
+        className={`workspace ${mobileTool ? "mobile-tool-open" : ""}`}
         tabIndex={-1}
         inert={modalOpen}
         aria-hidden={modalOpen}
